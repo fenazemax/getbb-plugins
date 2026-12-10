@@ -90,4 +90,27 @@
   --ansi-bg-fg-14: #000000;
   --ansi-15: #ffffff;
   --ansi-bg-fg-15: #000000;
+  --bb-sidebar-control-size: 34px;
+  --bb-sidebar-rail-padding: 10px;
+}
+
+[data-testid="sidebar-navigation-rail"] button,
+[data-testid="sidebar-navigation-rail"] a,
+button[aria-label^="Settings ("],
+button[aria-label*="sidebar" i] {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+[data-testid="sidebar-navigation-rail"] button svg,
+[data-testid="sidebar-navigation-rail"] a svg,
+button[aria-label^="Settings ("] svg,
+button[aria-label*="sidebar" i] svg {
+  width: 21px;
+  height: 21px;
+}
+
+[data-testid="app-nav-rail"] > div {
+  gap: 8px;
 }

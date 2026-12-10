@@ -3,6 +3,12 @@
 .dt-resizer:hover, .dt-resizer:focus-visible { background: var(--primary); outline: none; }
 .dt-toolbar { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .dt-sessions { display: flex; flex: 1; min-width: 40px; overflow-x: auto; }
+.dt-session { display: flex; flex-shrink: 0; align-items: center; border-radius: 6px; }
+.dt-session[data-active="true"] { background: var(--accent); }
+.dt-session-select { padding-right: 2px; }
+.dt-session-close { height: 20px; width: 20px; min-width: 20px; padding: 0; margin-right: 4px; opacity: 0.5; }
+.dt-session-close svg { width: 12px; height: 12px; }
+.dt-session:hover .dt-session-close, .dt-session[data-active="true"] .dt-session-close, .dt-session-close:focus-visible { opacity: 1; }
 .dt-button { height: 28px; padding: 4px 8px; font-size: 12px; }
 .dt-button svg { width: 16px; height: 16px; }
 .dt-select { background: inherit; color: inherit; font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 4px; }

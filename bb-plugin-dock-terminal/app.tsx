@@ -62,6 +62,17 @@ const Dock = ({ environmentId, node, panel, selected, onSelect, onHide }: {
     else setTransferError("The right panel could not open this terminal. Try again from the active thread.");
   };
   const finish = () => { if (current) void terminate(current.id); };
+  const closeSession = (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const id = event.currentTarget.dataset.session;
+    if (id) void terminate(id);
+  };
+  const middleClose = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    const id = event.currentTarget.dataset.session;
+    if (id && !busy) void terminate(id);
+  };
   const startResize = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault(); drag.current = { y: event.clientY, height: bounds(height, rect?.height ?? 280) };
@@ -80,7 +91,13 @@ const Dock = ({ environmentId, node, panel, selected, onSelect, onHide }: {
     <div role="separator" aria-label="Resize terminal" aria-orientation="horizontal" aria-valuemin={100} aria-valuemax={Math.max(100, Math.floor(rect.height))} aria-valuenow={Math.floor(bounds(height, rect.height))} tabIndex={0} className="dt-resizer"
       onPointerDown={startResize} onPointerMove={resize} onPointerUp={endResize} onPointerCancel={endResize} onKeyDown={resizeKey} />
     <div className="dt-toolbar">
-      <div className="dt-sessions" role="group" aria-label="Terminal sessions">{available.map((session, index) => <Button key={session.id} variant="ghost" className="dt-button" data-session={session.id} aria-pressed={session.id === current?.id} onClick={selectSession}>{shellName(session.shell)} {index + 1}</Button>)}</div>
+      <div className="dt-sessions" role="group" aria-label="Terminal sessions">{available.map((session, index) => {
+        const label = `${shellName(session.shell)} ${index + 1}`;
+        return <div key={session.id} className="dt-session" data-active={session.id === current?.id}>
+          <Button variant="ghost" className="dt-button dt-session-select" data-session={session.id} aria-pressed={session.id === current?.id} onClick={selectSession} onAuxClick={middleClose}>{label}</Button>
+          <Button variant="ghost" className="dt-session-close" data-session={session.id} disabled={busy} aria-label={`Close ${label}`} onClick={closeSession}><Icon name="X" /></Button>
+        </div>;
+      })}</div>
       <select aria-label="Shell for new terminal" className="dt-select" value={shell} onChange={selectShell}><option value="bash">Bash</option><option value="powershell">PowerShell</option></select>
       <Button variant="ghost" className="dt-button" disabled={busy || !loaded || !grid} aria-label="New terminal" onClick={add}><Icon name="Plus" /></Button>
       <Button variant="ghost" className="dt-button" disabled={!current} aria-label="Move terminal to right panel" onClick={transfer}><Icon name="PanelRight" /></Button>
