@@ -41,6 +41,10 @@ The command appears in BB's command palette and can be rebound in Keyboard setti
 
 ## Implementation constraints
 
-Uses BB's public terminal API and xterm.js with its standard terminal theme. Top/editor tabs are unavailable through the public SDK, so detached views use the right panel. No private BB imports.
+Uses BB's public terminal API and xterm.js following the active bb palette. Top/editor tabs are unavailable through the public SDK, so detached views use the right panel. No private BB imports.
 
 BB has no bottom-dock layout slot. A cleanup-safe content script reserves space on the thread window identified from a per-pane header anchor. This small DOM adapter targets BB 0.51's `data-thread-window` and `data-split-pane-id` attributes and needs live verification after BB layout updates. All styles, observers and listeners are removed on disposal.
+
+The terminal follows the active bb palette (background, text, cursor, selection,
+16 ANSI colors and `--font-terminal`) live, preserving the running session.
+Themes can set `--terminal-selection-background` to override the `--muted` selection.

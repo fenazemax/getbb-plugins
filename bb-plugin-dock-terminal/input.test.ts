@@ -9,8 +9,9 @@ it("batches keys and preserves queued bytes across a view handover", async () =>
   const first = attachInput("keys", { input }, listener);
   first.send(new TextEncoder().encode("a"));
   first.send(new TextEncoder().encode("б"));
-  await vi.advanceTimersByTimeAsync(8);
+  await Promise.resolve();
   expect(input).toHaveBeenCalledTimes(1);
+  expect(listener.activity).not.toHaveBeenCalled();
   first.send(new TextEncoder().encode("c"));
   first.dispose();
   const second = attachInput("keys", { input }, listener);
@@ -18,6 +19,7 @@ it("batches keys and preserves queued bytes across a view handover", async () =>
   expect(input).toHaveBeenCalledTimes(1);
   complete(); await vi.advanceTimersByTimeAsync(1);
   expect(input).toHaveBeenCalledTimes(2);
+  expect(listener.activity).toHaveBeenCalledTimes(2);
   const bytes = input.mock.calls.map(([call]) => Buffer.from(call.dataBase64, "base64"));
   expect(Buffer.concat(bytes).toString("utf8")).toBe("aбcd");
   second.dispose();

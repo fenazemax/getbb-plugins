@@ -6,6 +6,7 @@ import { message, useTerminalLease } from "./model";
 import type { Grid } from "./model";
 import { attachInput } from "./input";
 import "@xterm/xterm/css/xterm.css";
+import { followTerminalTheme } from "./terminal-theme";
 
 const decode = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 export const combineOutput = (chunks: Array<{ dataBase64: string }>) => {
@@ -37,6 +38,7 @@ export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size
     let polling = false;
     let wakePending = false;
     let finished = false;
+    let burstUntil = 0;
     let activeUntil = Date.now() + 1000;
     const report = (cause: unknown) => { if (!controller.signal.aborted) setStatus(message(cause)); };
     const schedule = (delay: number) => {
@@ -44,7 +46,9 @@ export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size
       if (!controller.signal.aborted && !finished) timer = setTimeout(poll, delay);
     };
     const wake = () => {
-      activeUntil = Date.now() + 1000;
+      const now = Date.now();
+      burstUntil = now + 80;
+      activeUntil = now + 1000;
       if (!started || finished) return;
       if (polling) wakePending = true; else schedule(0);
     };
@@ -58,13 +62,16 @@ export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size
         if (result.truncated && cursor !== undefined) terminal.write("\r\n[Earlier output is no longer available]\r\n");
         if (result.chunks.length) {
           await new Promise<void>((resolve) => terminal.write(combineOutput(result.chunks), resolve));
-          activeUntil = Date.now() + 300;
+          const now = Date.now();
+          burstUntil = Math.max(burstUntil, now + 40);
+          activeUntil = now + 300;
         }
         if (controller.signal.aborted) return;
         cursor = result.nextSeq;
         finished = !result.chunks.length && (result.status === "exited" || result.status === "disconnected");
         setStatus(result.status === "running" ? "" : result.status + (result.exitCode === null ? "" : " (" + result.exitCode + ")"));
-        delay = result.chunks.length === 128 ? 0 : Date.now() < activeUntil ? 16 : 64;
+        const now = Date.now();
+        delay = result.chunks.length === 128 ? 0 : now < burstUntil ? 4 : now < activeUntil ? 16 : 64;
       } catch (cause) {
         if (controller.signal.aborted) return;
         report(cause); delay = 1000;
@@ -96,10 +103,11 @@ export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size
     const binary = terminal.onBinary((data) => channel?.send(Uint8Array.from(data, (character) => character.charCodeAt(0))));
     const observer = new ResizeObserver(observeResize);
     observer.observe(element);
+    const stopTheme = followTerminalTheme(terminal, resize);
     resize(); if (owned) terminal.focus();
     return () => {
       controller.abort(); clearTimeout(timer); clearTimeout(resizeTimer);
-      observer.disconnect(); input.dispose(); binary.dispose(); channel?.dispose(); terminal.dispose();
+      stopTheme(); observer.disconnect(); input.dispose(); binary.dispose(); channel?.dispose(); terminal.dispose();
     };
   }, [sdk, id, owned, onSize]);
   return <div className="dt-terminal"><div ref={container} className="dt-screen" />{(!owned || status) && <div role="status" className="dt-status">{owned ? status : "This session is open in another view. Choose another session or press +."}</div>}</div>;
