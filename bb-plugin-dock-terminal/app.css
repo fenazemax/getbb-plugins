@@ -1,0 +1,15 @@
+.dt-root { position: fixed; z-index: 40; display: flex; flex-direction: column; min-height: 100px; border-top: 1px solid var(--border); box-shadow: 0 -4px 16px color-mix(in srgb, currentColor 8%, transparent); }
+.dt-resizer { height: 6px; flex-shrink: 0; cursor: ns-resize; touch-action: none; background: var(--border); }
+.dt-resizer:hover, .dt-resizer:focus-visible { background: var(--primary); outline: none; }
+.dt-toolbar { display: flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.dt-sessions { display: flex; flex: 1; min-width: 40px; overflow-x: auto; }
+.dt-button { height: 28px; padding: 4px 8px; font-size: 12px; }
+.dt-button svg { width: 16px; height: 16px; }
+.dt-select { background: inherit; color: inherit; font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 4px; }
+.dt-select option { background: var(--background); color: var(--foreground); }
+.dt-terminal { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--background); }
+.dt-screen { flex: 1; min-height: 0; overflow: hidden; padding: 4px 8px; }
+.dt-status { flex-shrink: 0; padding: 2px 8px; font-size: 12px; color: var(--muted-foreground); }
+.dt-error { padding: 4px 8px; font-size: 12px; color: var(--destructive); }
+.dt-empty { padding: 16px; font-size: 13px; color: var(--muted-foreground); }
+.dt-tab { height: 100%; min-height: 0; display: flex; flex-direction: column; }
