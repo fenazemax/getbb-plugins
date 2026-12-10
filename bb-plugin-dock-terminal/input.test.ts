@@ -1,0 +1,34 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { attachInput } from "./input";
+afterEach(() => vi.useRealTimers());
+it("batches keys and preserves queued bytes across a view handover", async () => {
+  vi.useFakeTimers();
+  let complete!: () => void;
+  const input = vi.fn().mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve; })).mockResolvedValue(null);
+  const listener = { error: vi.fn(), activity: vi.fn() };
+  const first = attachInput("keys", { input }, listener);
+  first.send(new TextEncoder().encode("a"));
+  first.send(new TextEncoder().encode("б"));
+  await vi.advanceTimersByTimeAsync(8);
+  expect(input).toHaveBeenCalledTimes(1);
+  first.send(new TextEncoder().encode("c"));
+  first.dispose();
+  const second = attachInput("keys", { input }, listener);
+  second.send(new TextEncoder().encode("d"));
+  expect(input).toHaveBeenCalledTimes(1);
+  complete(); await vi.advanceTimersByTimeAsync(1);
+  expect(input).toHaveBeenCalledTimes(2);
+  const bytes = input.mock.calls.map(([call]) => Buffer.from(call.dataBase64, "base64"));
+  expect(Buffer.concat(bytes).toString("utf8")).toBe("aбcd");
+  second.dispose();
+});
+it("flushes a pending paste on hide in bounded requests", async () => {
+  vi.useFakeTimers();
+  const input = vi.fn().mockResolvedValue(null);
+  const channel = attachInput("paste", { input }, { error: vi.fn(), activity: vi.fn() });
+  channel.send(new Uint8Array(40000).fill(65));
+  channel.dispose();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(input).toHaveBeenCalledTimes(3);
+  expect(input.mock.calls.map(([call]) => Buffer.from(call.dataBase64, "base64").length)).toEqual([16384, 16384, 7232]);
+});

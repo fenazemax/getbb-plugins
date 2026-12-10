@@ -19,9 +19,18 @@ const setup = async () => {
   } } });
   await plugin(host.bb);
   disposers.push(() => host.harness.lifecycle.dispose());
-  return host;
+  return { ...host, terminals };
 };
 describe("persistent terminal ownership", () => {
+  it("returns actual PTY status and starts the default shell at the measured size", async () => {
+    const { harness, terminals } = await setup();
+    const session = await harness.behavior.callRpc("create", { environmentId: "env-a" }) as { id: string };
+    terminals.get(session.id)!.status = "exited";
+    expect(await harness.behavior.callRpc("list", { environmentId: "env-a" })).toMatchObject([{ id: session.id, status: "exited" }]);
+    await harness.behavior.setSettings({ defaultShell: "powershell" });
+    await harness.behavior.callRpc("create", { environmentId: "env-a", cols: 72, rows: 14 });
+    expect(harness.inspection.sdk.callsTo("terminals.create")[1]?.[0]).toMatchObject({ cols: 72, rows: 14, title: "PowerShell" });
+  });
   it("starts Bash in the requested environment and serializes simultaneous creates", async () => {
     const { harness } = await setup();
     const create = () => harness.behavior.callRpc("create", { environmentId: "env-a" });

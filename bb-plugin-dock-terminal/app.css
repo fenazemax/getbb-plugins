@@ -7,9 +7,9 @@
 .dt-button svg { width: 16px; height: 16px; }
 .dt-select { background: inherit; color: inherit; font: inherit; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; padding: 4px; }
 .dt-select option { background: var(--background); color: var(--foreground); }
-.dt-terminal { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--background); }
+.dt-terminal { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--background); }
 .dt-screen { flex: 1; min-height: 0; overflow: hidden; padding: 4px 8px; }
-.dt-status { flex-shrink: 0; padding: 2px 8px; font-size: 12px; color: var(--muted-foreground); }
+.dt-status { position: absolute; bottom: 0; left: 0; right: 0; pointer-events: none; padding: 2px 8px; font-size: 12px; color: var(--muted-foreground); background: var(--background); }
 .dt-error { padding: 4px 8px; font-size: 12px; color: var(--destructive); }
 .dt-empty { padding: 16px; font-size: 13px; color: var(--muted-foreground); }
 .dt-tab { height: 100%; min-height: 0; display: flex; flex-direction: column; }

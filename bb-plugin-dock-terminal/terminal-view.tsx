@@ -3,22 +3,26 @@ import { useSdk } from "@get-bb/plugin-sdk/app";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { message, useTerminalLease } from "./model";
+import type { Grid } from "./model";
+import { attachInput } from "./input";
 import "@xterm/xterm/css/xterm.css";
 
-const encode = (text: string) => {
-  let binary = "";
-  new TextEncoder().encode(text).forEach((byte) => { binary += String.fromCharCode(byte); });
-  return btoa(binary);
-};
 const decode = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
-export const TerminalView = ({ id }: { id: string }) => {
+export const combineOutput = (chunks: Array<{ dataBase64: string }>) => {
+  const decoded = chunks.map((chunk) => decode(chunk.dataBase64));
+  const bytes = new Uint8Array(decoded.reduce((size, chunk) => size + chunk.length, 0));
+  let offset = 0;
+  decoded.forEach((chunk) => { bytes.set(chunk, offset); offset += chunk.length; });
+  return bytes;
+};
+export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size: Grid) => void; owner?: symbol }) => {
   const sdk = useSdk();
-  const owned = useTerminalLease(id);
+  const owned = useTerminalLease(id, owner);
   const container = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState("Connecting…");
+  const [status, setStatus] = useState(id ? "Connecting…" : "");
   useEffect(() => {
     const element = container.current;
-    if (!element || !owned) return;
+    if (!element || (!owned && !onSize)) return;
     const controller = new AbortController();
     const terminal = new Terminal({ cursorBlink: true, fontSize: 13, fontFamily: "Consolas, monospace", scrollback: 5000 });
     const fit = new FitAddon();
@@ -27,54 +31,76 @@ export const TerminalView = ({ id }: { id: string }) => {
     let timer: ReturnType<typeof setTimeout>;
     let resizeTimer: ReturnType<typeof setTimeout>;
     let cursor: number | undefined;
-    let inputQueue: Promise<unknown> = Promise.resolve();
     let resizeQueue: Promise<unknown> = Promise.resolve();
     let previousSize = "";
+    let started = false;
+    let polling = false;
+    let wakePending = false;
+    let finished = false;
+    let activeUntil = Date.now() + 1000;
     const report = (cause: unknown) => { if (!controller.signal.aborted) setStatus(message(cause)); };
-    const resize = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        resizeQueue = resizeQueue.then(async () => {
-          if (controller.signal.aborted || element.clientWidth < 10 || element.clientHeight < 10) return;
-          fit.fit();
-          const size = terminal.cols + ":" + terminal.rows;
-          if (size === previousSize) return;
-          await sdk.terminals.resize({ terminalId: id, cols: terminal.cols, rows: terminal.rows });
-          previousSize = size;
-        }).catch((cause) => { report(cause); if (!controller.signal.aborted) resizeTimer = setTimeout(resize, 750); });
-      }, 60);
+    const schedule = (delay: number) => {
+      clearTimeout(timer);
+      if (!controller.signal.aborted && !finished) timer = setTimeout(poll, delay);
     };
-    const send = (dataBase64: string) => {
-      inputQueue = inputQueue.then(() => {
-        if (!controller.signal.aborted) return sdk.terminals.input({ terminalId: id, dataBase64 });
-      }).catch(report);
+    const wake = () => {
+      activeUntil = Date.now() + 1000;
+      if (!started || finished) return;
+      if (polling) wakePending = true; else schedule(0);
     };
-    const input = terminal.onData((data) => send(encode(data)));
-    const binary = terminal.onBinary((data) => send(btoa(data)));
     const poll = async () => {
+      if (polling || controller.signal.aborted || finished) return;
+      polling = true;
+      let delay = 64;
       try {
         const result = await sdk.terminals.output({ terminalId: id, sinceSeq: cursor, tailBytes: cursor === undefined ? 262144 : undefined, limitChunks: 128, signal: controller.signal });
         if (controller.signal.aborted) return;
         if (result.truncated && cursor !== undefined) terminal.write("\r\n[Earlier output is no longer available]\r\n");
-        for (const chunk of result.chunks) {
-          if (controller.signal.aborted) return;
-          await new Promise<void>((resolve) => terminal.write(decode(chunk.dataBase64), resolve));
+        if (result.chunks.length) {
+          await new Promise<void>((resolve) => terminal.write(combineOutput(result.chunks), resolve));
+          activeUntil = Date.now() + 300;
         }
+        if (controller.signal.aborted) return;
         cursor = result.nextSeq;
+        finished = !result.chunks.length && (result.status === "exited" || result.status === "disconnected");
         setStatus(result.status === "running" ? "" : result.status + (result.exitCode === null ? "" : " (" + result.exitCode + ")"));
-        if (result.chunks.length || (result.status !== "exited" && result.status !== "disconnected")) timer = setTimeout(poll, result.chunks.length ? 80 : 250);
+        delay = result.chunks.length === 128 ? 0 : Date.now() < activeUntil ? 16 : 64;
       } catch (cause) {
         if (controller.signal.aborted) return;
-        report(cause); timer = setTimeout(poll, 1500);
+        report(cause); delay = 1000;
+      } finally {
+        polling = false;
+        schedule(wakePending ? 0 : delay);
+        wakePending = false;
       }
     };
-    const observer = new ResizeObserver(resize);
+    const resize = () => {
+      clearTimeout(resizeTimer);
+      resizeQueue = resizeQueue.then(async () => {
+        if (controller.signal.aborted || element.clientWidth < 10 || element.clientHeight < 10) return;
+        fit.fit();
+        const grid = { cols: terminal.cols, rows: terminal.rows };
+        onSize?.(grid);
+        if (!id || !owned) return;
+        const size = grid.cols + ":" + grid.rows;
+        if (size !== previousSize) {
+          await sdk.terminals.resize({ terminalId: id, ...grid });
+          previousSize = size;
+        }
+        if (!started) { started = true; void poll(); }
+      }).catch((cause) => { report(cause); if (!controller.signal.aborted) resizeTimer = setTimeout(resize, 750); });
+    };
+    const observeResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 32); };
+    const channel = id && owned ? attachInput(id, sdk.terminals, { error: report, activity: wake }) : null;
+    const input = terminal.onData((data) => channel?.send(new TextEncoder().encode(data)));
+    const binary = terminal.onBinary((data) => channel?.send(Uint8Array.from(data, (character) => character.charCodeAt(0))));
+    const observer = new ResizeObserver(observeResize);
     observer.observe(element);
-    resize(); terminal.focus(); void poll();
+    resize(); if (owned) terminal.focus();
     return () => {
       controller.abort(); clearTimeout(timer); clearTimeout(resizeTimer);
-      observer.disconnect(); input.dispose(); binary.dispose(); terminal.dispose();
+      observer.disconnect(); input.dispose(); binary.dispose(); channel?.dispose(); terminal.dispose();
     };
-  }, [sdk, id, owned]);
+  }, [sdk, id, owned, onSize]);
   return <div className="dt-terminal"><div ref={container} className="dt-screen" />{(!owned || status) && <div role="status" className="dt-status">{owned ? status : "This session is open in another view. Choose another session or press +."}</div>}</div>;
 };

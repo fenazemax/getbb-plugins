@@ -5,7 +5,8 @@ import { definePluginApp, experimental_useAppPanel, useSettings } from "@get-bb/
 import type { ExperimentalThreadHeaderRowProps, ExperimentalPanelController, JsonValue } from "@get-bb/plugin-sdk/app";
 import { Button } from "./components/ui/button";
 import { Icon } from "./components/ui/icon";
-import { bounds, placement, shellName, usePlacement, useSessions } from "./model";
+import { bounds, canAttach, latestLive, placement, shellName, useOpenSession, usePlacement, useSessions } from "./model";
+import type { Grid } from "./model";
 import { mountLayout, requestLayout } from "./layout";
 import type { Rect } from "./layout";
 import { TerminalView } from "./terminal-view";
@@ -20,6 +21,7 @@ const activeAnchor = (threadId: string | null) => {
 const openTab = (panel: ExperimentalPanelController, environmentId: string, id: string, title: string) => panel.openTab({
   tab: { id: "terminal", context: { kind: "thread" }, availability: "action" }, params: { environmentId, terminalId: id }, title,
 });
+const findTerminalTab = (panel: ExperimentalPanelController, id: string) => panel.getTabs().tabs.find((item) => item.detail.kind === "plugin" && item.detail.pluginId === "dock-terminal" && item.detail.params && typeof item.detail.params === "object" && !Array.isArray(item.detail.params) && item.detail.params.terminalId === id);
 const Dock = ({ environmentId, node, panel, selected, onSelect, onHide }: {
   environmentId: string; node: HTMLElement; panel: ExperimentalPanelController;
   selected: string | null; onSelect: (id: string | null) => void; onHide: () => void;
@@ -32,20 +34,26 @@ const Dock = ({ environmentId, node, panel, selected, onSelect, onHide }: {
   const [transferError, setTransferError] = useState<string | null>(null);
   const drag = useRef<{ y: number; height: number } | null>(null);
   const focusBefore = useRef(document.activeElement);
-  const initialized = useRef(false);
+  const viewOwner = useRef(Symbol());
+  const [grid, setGrid] = useState<Grid | null>(null);
   usePlacement();
-  const available = sessions.filter((session) => !placement.has(session.id));
-  const current = available.find((session) => session.id === selected) ?? available[0];
+  const available = sessions.filter((session) => !placement.has(session.id) && canAttach(session.id, viewOwner.current));
+  const recoverable = sessions.filter((session) => available.includes(session) || findTerminalTab(panel, session.id));
+  const activate = useCallback((id: string | null) => {
+    if (id && placement.has(id)) {
+      const tab = findTerminalTab(panel, id);
+      if (tab && panel.closeTab(tab.key)) placement.set(id, false);
+    }
+    onSelect(id);
+  }, [panel, onSelect]);
+  const current = available.find((session) => session.id === selected) ?? latestLive(available, selected);
+  const onSize = useCallback((next: Grid) => setGrid((previous) => previous?.cols === next.cols && previous.rows === next.rows ? previous : next), []);
   const updateRect = useCallback((next: Rect | null) => setRect((previous) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next), []);
   useEffect(() => requestLayout({ anchor: node, reserved: 280, update: updateRect }), [node, updateRect]);
   useEffect(() => () => { if (focusBefore.current instanceof HTMLElement && focusBefore.current.isConnected) focusBefore.current.focus(); }, []);
   useEffect(() => { if (current && current.id !== selected) onSelect(current.id); }, [current?.id, selected, onSelect]);
-  useEffect(() => {
-    if (!loaded || initialized.current) return;
-    initialized.current = true;
-    if (sessions.length === 0) void create().then((session) => { if (session) onSelect(session.id); });
-  }, [loaded, sessions.length, create, onSelect]);
-  const add = async () => { const session = await create(shell); if (session) onSelect(session.id); };
+  useOpenSession({ sessions: recoverable, selected, loaded, grid, create, onSelect: activate });
+  const add = async () => { if (!grid) return; const session = await create(shell, grid); if (session) onSelect(session.id); };
   const selectShell = (event: ChangeEvent<HTMLSelectElement>) => setShell(event.target.value === "powershell" ? "powershell" : "bash");
   const selectSession = (event: MouseEvent<HTMLButtonElement>) => onSelect(event.currentTarget.dataset.session ?? null);
   const transfer = () => {
@@ -74,14 +82,14 @@ const Dock = ({ environmentId, node, panel, selected, onSelect, onHide }: {
     <div className="dt-toolbar">
       <div className="dt-sessions" role="group" aria-label="Terminal sessions">{available.map((session, index) => <Button key={session.id} variant="ghost" className="dt-button" data-session={session.id} aria-pressed={session.id === current?.id} onClick={selectSession}>{shellName(session.shell)} {index + 1}</Button>)}</div>
       <select aria-label="Shell for new terminal" className="dt-select" value={shell} onChange={selectShell}><option value="bash">Bash</option><option value="powershell">PowerShell</option></select>
-      <Button variant="ghost" className="dt-button" disabled={busy || !loaded} aria-label="New terminal" onClick={add}><Icon name="Plus" /></Button>
+      <Button variant="ghost" className="dt-button" disabled={busy || !loaded || !grid} aria-label="New terminal" onClick={add}><Icon name="Plus" /></Button>
       <Button variant="ghost" className="dt-button" disabled={!current} aria-label="Move terminal to right panel" onClick={transfer}><Icon name="PanelRight" /></Button>
       <Button variant="ghost" className="dt-button" disabled={!current || busy} aria-label="Terminate session and its running commands" onClick={finish}><Icon name="Trash2" /></Button>
       <Button variant="ghost" className="dt-button" aria-label="Hide terminal, keep commands running" onClick={onHide}><Icon name="ChevronDown" /></Button>
     </div>
     {error && <div className="dt-error" role="alert">{error}</div>}
     {transferError && <div className="dt-error" role="alert">{transferError}</div>}
-    {current ? <TerminalView key={current.id} id={current.id} /> : <div className="dt-empty">{!loaded ? "Loading sessions…" : "Choose a shell and press + to start a terminal."}</div>}
+    <TerminalView key={current?.id ?? "pending"} id={current?.id ?? ""} onSize={onSize} owner={viewOwner.current} />
   </section>, document.body);
 };
 const TerminalAnchor = ({ threadId, environment }: ExperimentalThreadHeaderRowProps) => {
@@ -112,7 +120,7 @@ const TerminalTab = ({ threadId, params }: { threadId: string; params: JsonValue
     const anchor = activeAnchor(threadId);
     if (!anchor) return;
     anchor.show(id);
-    const tab = panel.getTabs().tabs.find((item) => item.detail.kind === "plugin" && item.detail.pluginId === "dock-terminal" && item.detail.params && typeof item.detail.params === "object" && !Array.isArray(item.detail.params) && item.detail.params.terminalId === id);
+    const tab = findTerminalTab(panel, id);
     if (tab) panel.closeTab(tab.key);
   };
   if (!id || !environmentId) return <div className="dt-empty">Open a session from the dock terminal.</div>;

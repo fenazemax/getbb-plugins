@@ -29,6 +29,7 @@
     "hooks",
     "model.ts",
     "layout.ts",
+    "input.ts",
     "terminal-view.tsx",
     "*.test.ts",
     "*.test.tsx"

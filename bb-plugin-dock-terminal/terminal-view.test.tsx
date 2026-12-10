@@ -30,8 +30,21 @@ it("drains a finished PTY until the final empty batch", async () => {
   render(<TerminalView id="backlog" />);
   await act(() => vi.advanceTimersByTimeAsync(500));
   expect(mocks.output).toHaveBeenCalledTimes(3);
-  expect(mocks.written).toHaveBeenCalledTimes(129);
+  expect(mocks.written).toHaveBeenCalledTimes(2);
+  expect(new TextDecoder().decode(mocks.written.mock.calls[0][0])).toBe("first".repeat(128));
+  expect(new TextDecoder().decode(mocks.written.mock.calls[1][0])).toBe("last");
   expect(mocks.output.mock.calls[2][0].sinceSeq).toBe(128);
+});
+it("waits for the initial PTY size before replaying output", async () => {
+  let ready!: () => void;
+  mocks.resize.mockImplementationOnce(() => new Promise<void>((resolve) => { ready = resolve; }));
+  const onSize = vi.fn();
+  render(<TerminalView id="sized" onSize={onSize} />);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(onSize).toHaveBeenCalledWith({ cols: 100, rows: 20 });
+  expect(mocks.output).not.toHaveBeenCalled();
+  await act(async () => ready());
+  expect(mocks.output).toHaveBeenCalledTimes(1);
 });
 it("retries an unchanged resize after a transient failure", async () => {
   mocks.resize.mockRejectedValueOnce(new Error("temporary"));
@@ -50,4 +63,13 @@ it("allows one view per PTY and transfers ownership when its owner unmounts", as
   await act(() => vi.advanceTimersByTimeAsync(100));
   expect(mocks.opened).toHaveBeenCalledTimes(2);
   expect(mocks.disposed).toHaveBeenCalledTimes(1);
+});
+it("measures a blocked view without issuing competing PTY requests", async () => {
+  render(<TerminalView id="occupied" />);
+  const onSize = vi.fn();
+  render(<TerminalView id="occupied" onSize={onSize} />);
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  expect(onSize).toHaveBeenCalledWith({ cols: 100, rows: 20 });
+  expect(mocks.resize).toHaveBeenCalledTimes(1);
+  expect(mocks.output).toHaveBeenCalledTimes(1);
 });

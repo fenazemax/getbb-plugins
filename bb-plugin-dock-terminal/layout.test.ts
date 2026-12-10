@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
-import { findChat, mountLayout, requestLayout } from "./layout";
+import { affectsLayout, findChat, mountLayout, requestLayout } from "./layout";
 let cleanups: Array<() => void> = [];
 afterEach(() => { cleanups.reverse().forEach((cleanup) => cleanup()); cleanups = []; document.body.replaceChildren(); vi.unstubAllGlobals(); });
 const frame = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -9,7 +9,7 @@ it("reserves once in the owning pane, ignores embedded chats and restores styles
   const anchor = document.getElementById("anchor")!;
   const chat = document.querySelector<HTMLElement>("main")!;
   vi.spyOn(chat, "getBoundingClientRect").mockReturnValue({ left: 100, right: 700, top: 50, bottom: 650, width: 600, height: 600, x: 100, y: 50, toJSON: () => ({}) });
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(callback, 1));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   const update = vi.fn();
@@ -24,4 +24,15 @@ it("reserves once in the owning pane, ignores embedded chats and restores styles
   expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ left: 100, width: 600, height: 600 }));
   release(); await frame();
   expect(chat.style.paddingBottom).toBe("7px");
+});
+it("ignores terminal redraws while observing host layout changes", async () => {
+  document.body.innerHTML = '<section data-bb-plugin="dock-terminal"><div class="xterm"></div></section><main></main>';
+  const records: MutationRecord[] = [];
+  const observer = new MutationObserver((items) => records.push(...items));
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+  document.querySelector(".xterm")!.appendChild(document.createElement("span"));
+  document.querySelector("main")!.className = "resized";
+  await Promise.resolve();
+  observer.disconnect();
+  expect(records.map(affectsLayout)).toEqual([false, true]);
 });

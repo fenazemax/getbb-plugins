@@ -4,7 +4,7 @@ An interactive terminal inside BB, with independent Bash and PowerShell sessions
 
 ## Use
 
-Press **Terminal** in the thread header or **Ctrl + backquote** to toggle the dock. On first open, a session starts using the configured default shell. Choose Bash or PowerShell and press **+** for another session.
+Press **Terminal** in the thread header or **Ctrl + backquote** to toggle the dock. Opening returns to the selected live session, or the latest live session if the selected one ended. When no live session is available, the configured default shell starts automatically; no **+** click is required. Choose Bash or PowerShell and press **+** for an additional session.
 
 Opening the dock reserves 280 pixels below the chat. Drag its upper edge to resize it; the reservation stays fixed, so further growth covers the chat. The resize handle also supports Up/Down arrow keys. Hiding restores the chat layout and keeps commands running.
 
@@ -15,7 +15,7 @@ Settings → Plugins → Dock Terminal:
 - **Enable dock terminal**: hides the launcher/dock and prevents new sessions when disabled. Existing processes remain alive.
 - **Default shell**: Bash (initial default) or PowerShell, applied to newly opened docks/sessions.
 
-Disabling or reloading the plugin preserves its session IDs in BB storage. Open the dock again to reconnect. BB itself owns PTY lifetime; closing the BB host/daemon or deleting the environment can end sessions. At most 24 saved sessions are allowed per environment.
+Disabling or reloading the plugin preserves its session IDs in BB storage. Open the dock again to reconnect. BB itself owns PTY lifetime; closing the BB host/daemon or deleting the environment can end sessions. At most 24 live sessions are allowed per environment. Completed entries are trimmed when history reaches this limit so they cannot prevent automatic startup.
 
 ## Install and develop
 
@@ -30,6 +30,10 @@ bb plugin dev
 ```
 
 For a narrow live check inside a BB thread, run `npm run test:live`. It uses the installed Chrome, checks only plugin controls, creates disposable Bash/PowerShell sessions, and writes a cropped terminal screenshot to thread storage. Set `BB_CHROME_PATH` if Chrome is installed elsewhere. The check needs BB's thread/server environment variables.
+
+Run `node scripts/latency-check.mjs` in the same environment to measure output delivery latency and startup geometry on a disposable Bash session. It reports timings and numeric geometry only. Output responses are written to xterm in batches, pending input is coalesced in order, and the initial PTY size is measured before startup. Terminal redraws and internal scrolling do not trigger the dock's host-layout measurements.
+
+Run `node scripts/startup-check.mjs` to check automatic default-shell startup and live-session restoration without clicking **+**. It simulates completed history only in its own browser responses, leaves existing PTYs untouched, and terminates only sessions it creates.
 
 Dependencies are pinned in package.json. Generated bundles and local package locks are not committed. BB builds from source on path or Git installation.
 
