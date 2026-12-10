@@ -15,11 +15,10 @@ export const rpcContract = defineRpcContract({
 
 async function openInSystemBrowser(url: string): Promise<void> {
   if (process.platform === "win32") {
-    await execFileAsync(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $args[0]", url],
-      { windowsHide: true, timeout: 10_000 },
-    );
+    await execFileAsync("rundll32.exe", ["url.dll,FileProtocolHandler", url], {
+      windowsHide: true,
+      timeout: 10_000,
+    });
     return;
   }
   if (process.platform === "darwin") {
