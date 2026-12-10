@@ -8,7 +8,7 @@ vi.mock("@get-bb/plugin-sdk/app", () => {
   return { useSdk: () => sdk, useRpc: vi.fn(), useRealtime: vi.fn() };
 });
 vi.mock("@xterm/xterm", () => ({ Terminal: class {
-  cols = 100; rows = 20;
+  cols = 100; rows = 20; options = { fontFamily: "Consolas, monospace" };
   loadAddon() {} open() { mocks.opened(); } focus() {}
   onData() { return { dispose() {} }; } onBinary() { return { dispose() {} }; }
   write(bytes: Uint8Array, callback?: () => void) { mocks.written(bytes); callback?.(); }

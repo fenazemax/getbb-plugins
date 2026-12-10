@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { message, useTerminalLease } from "./model";
 import "@xterm/xterm/css/xterm.css";
+import { followTerminalTheme } from "./terminal-theme";
 
 const encode = (text: string) => {
   let binary = "";
@@ -70,10 +71,11 @@ export const TerminalView = ({ id }: { id: string }) => {
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
+    const stopTheme = followTerminalTheme(terminal, resize);
     resize(); terminal.focus(); void poll();
     return () => {
       controller.abort(); clearTimeout(timer); clearTimeout(resizeTimer);
-      observer.disconnect(); input.dispose(); binary.dispose(); terminal.dispose();
+      stopTheme(); observer.disconnect(); input.dispose(); binary.dispose(); terminal.dispose();
     };
   }, [sdk, id, owned]);
   return <div className="dt-terminal"><div ref={container} className="dt-screen" />{(!owned || status) && <div role="status" className="dt-status">{owned ? status : "This session is open in another view. Choose another session or press +."}</div>}</div>;

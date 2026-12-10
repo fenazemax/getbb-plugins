@@ -31,6 +31,7 @@
     "layout.ts",
     "terminal-view.tsx",
     "*.test.ts",
-    "*.test.tsx"
+    "*.test.tsx",
+    "terminal-theme.ts"
   ]
 }

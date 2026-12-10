@@ -53,7 +53,7 @@ export const useSessions = (environmentId: string) => {
   const create = useCallback(async (shell?: "bash" | "powershell") => {
     setBusy(true);
     try {
-      const session = await rpc.call("create", { environmentId, shell });
+      const session = await rpc.call("create", { environmentId, ...(shell ? { shell } : {}) });
       await refresh();
       return session;
     } catch (cause) { setError(message(cause)); }
