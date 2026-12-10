@@ -1,0 +1,26 @@
+.wtb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+}
+
+.wtb-worktree {
+  color: color-mix(in srgb, var(--foreground) 72%, transparent);
+}
+
+.wtb-icon {
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.wtb-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
