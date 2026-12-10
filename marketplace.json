@@ -1,0 +1,84 @@
+{
+  "$schema": "https://getbb.app/schemas/marketplace.schema.json",
+  "schemaVersion": 2,
+  "name": "fenazemax-getbb-plugins",
+  "displayName": "fenazemax BB Plugins",
+  "description": "Quality-of-life BB plugins: always-visible sidebar usage bars, worktree badges, external browser links, dock terminal, and workspace file explorer.",
+  "plugins": [
+    {
+      "id": "sidebar-usage",
+      "displayName": "Sidebar Usage",
+      "description": "Always-visible compact provider usage bars above the sidebar footer with detailed reset popovers.",
+      "tags": ["usage", "limits", "quota", "sidebar"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-sidebar-usage",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-sidebar-usage/"
+        }
+      }
+    },
+    {
+      "id": "external-links",
+      "displayName": "External Links",
+      "description": "Open clicked external http(s) links in the OS default browser instead of BB's built-in browser.",
+      "tags": ["links", "browser", "external"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-external-links",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-external-links/"
+        }
+      }
+    },
+    {
+      "id": "worktree-badges",
+      "displayName": "Worktree Badges",
+      "description": "Show each thread's worktree or branch name directly under its title in BB's sidebar.",
+      "tags": ["worktree", "git", "branch", "sidebar"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-worktree-badges",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-worktree-badges/"
+        }
+      }
+    },
+    {
+      "id": "dock-terminal",
+      "displayName": "Dock Terminal",
+      "description": "Resizable bottom terminal with persistent Bash and PowerShell sessions, detachable into BB panel tabs.",
+      "tags": ["terminal", "shell", "dock"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-dock-terminal",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-dock-terminal/"
+        }
+      }
+    },
+    {
+      "id": "file-explorer",
+      "displayName": "File Explorer & Diff",
+      "description": "Compact workspace file explorer, grouped Git changes tree with stage/discard actions, and a full-screen GitHub/GitLab-style diff modal.",
+      "tags": ["files", "explorer", "git", "editor"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-file-explorer",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-file-explorer/"
+        }
+      }
+    }
+  ]
+}

@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "type": "module",
   "keywords": [
-    "bb-plugin"
+    "bb-plugin",
+    "files",
+    "explorer",
+    "git",
+    "editor"
   ],
   "engines": {
     "bb": ">=0.51",
@@ -23,7 +27,9 @@
     "test": "vitest run",
     "build": "bb plugin build"
   },
-  "bbMarketplace": {},
+  "bbMarketplace": {
+    "category": "file-viewers-and-editors"
+  },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.2",

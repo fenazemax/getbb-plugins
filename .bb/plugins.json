@@ -1,0 +1,12 @@
+{
+  "$schema": "https://getbb.app/schemas/plugins.schema.json",
+  "schemaVersion": 1,
+  "name": "getbb-plugins",
+  "plugins": [
+    { "name": "sidebar-usage", "source": "./bb-plugin-sidebar-usage" },
+    { "name": "external-links", "source": "./bb-plugin-external-links" },
+    { "name": "worktree-badges", "source": "./bb-plugin-worktree-badges" },
+    { "name": "dock-terminal", "source": "./bb-plugin-dock-terminal" },
+    { "name": "file-explorer", "source": "./bb-plugin-file-explorer" }
+  ]
+}

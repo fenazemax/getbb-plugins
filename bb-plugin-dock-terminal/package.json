@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "type": "module",
   "keywords": [
-    "bb-plugin"
+    "bb-plugin",
+    "terminal",
+    "shell",
+    "dock"
   ],
   "engines": {
     "bb": ">=0.51",
@@ -18,7 +21,9 @@
     "server": "./server.ts",
     "app": "./app.tsx"
   },
-  "bbMarketplace": {},
+  "bbMarketplace": {
+    "category": "command-line"
+  },
   "dependencies": {
     "@radix-ui/react-slot": "1.5.3",
     "@xterm/addon-fit": "0.11.0",

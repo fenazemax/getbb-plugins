@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "type": "module",
   "keywords": [
-    "bb-plugin"
+    "bb-plugin",
+    "links",
+    "browser",
+    "external"
   ],
   "engines": {
     "bb": ">=0.51",
@@ -18,7 +21,9 @@
     "server": "./server.ts",
     "app": "./app.tsx"
   },
-  "bbMarketplace": {},
+  "bbMarketplace": {
+    "category": "utilities"
+  },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.4.1",
     "@radix-ui/react-slot": "^1.5.0",

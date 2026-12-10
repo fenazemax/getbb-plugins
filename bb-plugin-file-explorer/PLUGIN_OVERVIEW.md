@@ -1,21 +1,11 @@
-Keep a todo list beside the work it belongs to, in the sidebar and in
-your agent threads.
+Browse workspace files, inspect Git changes, and review diffs without leaving BB.
 
 ## What you get
 
-- An **Example todos** page in the left sidebar that adds, completes, and
-  removes todos.
-- A `bb file-explorer` command that does the same from a terminal.
-- Live updates, so a change made in one place reaches every open page at once.
+- A compact workspace file explorer tree with quick file viewing and editing powered by CodeMirror.
+- A grouped Git changes view with stage and discard actions right from the tree.
+- A full-screen GitHub/GitLab-style diff modal for reviewing file changes side by side or inline.
 
 ## How it works
 
-The todos live in this plugin's own storage on the BB server, one list per
-installation. Nothing leaves the machine, and the plugin needs no account, API
-key, or external service.
-
-## For agents
-
-The bundled skill tells an agent to read the list with `bb file-explorer list`, add
-one todo at a time with `bb file-explorer add`, and close finished work with
-`bb file-explorer done`.
+Reads workspace files and Git status through BB's server SDK and Git integration, scoped to the active thread's environment. Nothing leaves your machine.
