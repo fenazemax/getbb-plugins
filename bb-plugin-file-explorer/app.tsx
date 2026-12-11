@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   definePluginApp,
+  experimental_THREAD_INFO_ROW_GROUPS,
   useBbNavigate,
   useRealtime,
   useRpc,
@@ -8,6 +9,14 @@ import {
   useSettings,
 } from "@get-bb/plugin-sdk/app";
 import { FolderTreeSvg, UiIcon as Icon } from "./icons";
+import {
+  ChangedFilesBannerAction,
+  ChangedFilesBannerDetails,
+  ChangedFilesBannerSummary,
+  ChangedFilesCardRow,
+  GlobalDiffOverlay,
+  useChangedFilesBannerVisible,
+} from "./changed-banner";
 import { DiffModal } from "./diff-modal";
 import { EditorModal } from "./editor-modal";
 import { useGitClient, type InitialPatch } from "./git-client";
@@ -1013,7 +1022,10 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
 
 const HIDE_BUILTIN_DIFF_CSS = `
 div:has(> button[aria-label="Show diff panel"]),
-button[aria-label="Show diff panel"] {
+button[aria-label="Show diff panel"],
+[data-bb-plugin="bb--git"]:has(#thread-prompt-banner-git-toggle),
+[data-bb-plugin="bb--git"]:has(#thread-prompt-banner-git-body),
+[data-bb-plugin="bb--git"]:has([title^="All changes:"]) {
   display: none !important;
 }
 `;
@@ -1043,5 +1055,24 @@ export default definePluginApp((app) => {
     icon: "file-explorer/folder-tree",
     layout: "flush",
     component: ExplorerPanel,
+  });
+  app.slots.experimental_threadContextItem({
+    id: "fe-changed-files",
+    title: "Changed files",
+    group: experimental_THREAD_INFO_ROW_GROUPS.git,
+    order: 10,
+    banner: {
+      summary: ChangedFilesBannerSummary,
+      action: ChangedFilesBannerAction,
+      details: ChangedFilesBannerDetails,
+      useVisible: useChangedFilesBannerVisible,
+    },
+    card: {
+      row: ChangedFilesCardRow,
+    },
+  });
+  app.slots.experimental_appOverlay({
+    id: "fe-diff-overlay",
+    component: GlobalDiffOverlay,
   });
 });
