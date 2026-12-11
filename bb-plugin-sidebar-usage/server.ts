@@ -1,12 +1,10 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import {
-  buildAgyUsageWindows,
   buildClaudeOAuthUsageWindows,
   type UsageResource,
   type UsageSnapshot,
@@ -38,44 +36,6 @@ const claudeCredentialsSchema = z
       })
       .passthrough()
       .optional(),
-  })
-  .passthrough();
-
-const execFileAsync = promisify(execFile);
-const AGY_PLUGIN_ID = "local-agy";
-const AGY_RESOURCE_ID = "agy";
-const AGY_RESOURCE_KEY = `${AGY_PLUGIN_ID}:${AGY_RESOURCE_ID}`;
-
-const agyUsageOutputSchema = z
-  .object({
-    status: z.string().optional(),
-    command: z
-      .object({
-        name: z.string().optional(),
-        data: z
-          .object({
-            groups: z.array(
-              z
-                .object({
-                  name: z.string(),
-                  buckets: z.array(
-                    z
-                      .object({
-                        id: z.string(),
-                        name: z.string(),
-                        window: z.string(),
-                        remaining_fraction: z.number(),
-                        reset_time: z.string().nullable().optional(),
-                      })
-                      .passthrough(),
-                  ),
-                })
-                .passthrough(),
-            ),
-          })
-          .passthrough(),
-      })
-      .passthrough(),
   })
   .passthrough();
 
@@ -274,7 +234,6 @@ export default async function sidebarUsagePlugin(bb: BbPluginApi) {
   });
 
   let cachedSnapshot: UsageSnapshot | null = null;
-  let cachedAgyResource: UsageResource | null = null;
   let cachedClaudeFallback: UsageResource | null = null;
   let inFlightCached: Promise<UsageSnapshot> | null = null;
   let inFlightLive: Promise<UsageSnapshot> | null = null;
@@ -431,105 +390,6 @@ export default async function sidebarUsagePlugin(bb: BbPluginApi) {
     }
   }
 
-  async function fetchAgyResource(refresh: boolean, signal?: AbortSignal): Promise<UsageResource> {
-    if (!refresh && cachedAgyResource) {
-      return cachedAgyResource;
-    }
-    try {
-      const { stdout } = await execFileAsync("agy", ["usage", "--json"], {
-        shell: process.platform === "win32",
-        timeout: 12_000,
-        maxBuffer: 1024 * 1024,
-        windowsHide: true,
-        signal,
-      });
-      const trimmed = stdout.trim();
-      const jsonStart = trimmed.indexOf("{");
-      const parsed = agyUsageOutputSchema.parse(
-        JSON.parse(jsonStart >= 0 ? trimmed.slice(jsonStart) : trimmed),
-      );
-      const windows = buildAgyUsageWindows(parsed.command.data.groups);
-      const resource: UsageResource = {
-        key: AGY_RESOURCE_KEY,
-        pluginId: AGY_PLUGIN_ID,
-        resourceId: AGY_RESOURCE_ID,
-        providerId: "acp-antigravity-acp",
-        label: "Antigravity",
-        scopeLabel: null,
-        status: "ok",
-        planLabel: null,
-        accountEmail: null,
-        message: null,
-        observedAt: Date.now(),
-        windows,
-      };
-      cachedAgyResource = resource;
-      return resource;
-    } catch (error) {
-      const err = error as NodeJS.ErrnoException & { stderr?: string };
-      const stderr = typeof err.stderr === "string" ? err.stderr : "";
-      const isMissing =
-        err.code === "ENOENT" ||
-        /not recognized as an internal or external command|command not found/i.test(
-          `${err.message ?? ""} ${stderr}`,
-        );
-      if (isMissing) {
-        const missing: UsageResource = {
-          key: AGY_RESOURCE_KEY,
-          pluginId: AGY_PLUGIN_ID,
-          resourceId: AGY_RESOURCE_ID,
-          providerId: "antigravity-acp",
-          label: "Antigravity",
-          scopeLabel: null,
-          status: "not_installed",
-          planLabel: null,
-          accountEmail: null,
-          message: null,
-          observedAt: null,
-          windows: [],
-        };
-        cachedAgyResource = missing;
-        return missing;
-      }
-      const isSignedOut = /not logged in|sign in|login required|unauthorized/i.test(
-        `${err.message ?? ""} ${stderr}`,
-      );
-      if (isSignedOut) {
-        const signedOut: UsageResource = {
-          key: AGY_RESOURCE_KEY,
-          pluginId: AGY_PLUGIN_ID,
-          resourceId: AGY_RESOURCE_ID,
-          providerId: "antigravity-acp",
-          label: "Antigravity",
-          scopeLabel: null,
-          status: "signed_out",
-          planLabel: null,
-          accountEmail: null,
-          message: null,
-          observedAt: null,
-          windows: [],
-        };
-        cachedAgyResource = signedOut;
-        return signedOut;
-      }
-      const failed: UsageResource = {
-        key: AGY_RESOURCE_KEY,
-        pluginId: AGY_PLUGIN_ID,
-        resourceId: AGY_RESOURCE_ID,
-        providerId: "antigravity-acp",
-        label: "Antigravity",
-        scopeLabel: null,
-        status: "error",
-        planLabel: null,
-        accountEmail: null,
-        message: err.message || "Failed to read Antigravity usage.",
-        observedAt: null,
-        windows: [],
-      };
-      return failed;
-    }
-  }
-
   async function discoverResources(signal?: AbortSignal): Promise<ListedResource[]> {
     const methods = await bb.sdk.plugins.experimental_discoverRpc({
       method: "provider-usage.v1.listResources",
@@ -633,20 +493,13 @@ export default async function sidebarUsagePlugin(bb: BbPluginApi) {
   }
 
   async function collectSnapshot(refresh: boolean, signal?: AbortSignal): Promise<UsageSnapshot> {
-    const [listed, agyResource] = await Promise.all([
-      discoverResources(signal),
-      fetchAgyResource(refresh, signal),
-    ]);
+    const listed = await discoverResources(signal);
     const results = await Promise.all(
       listed.map((item) => fetchOneResource(item, refresh, signal)),
     );
-    const hasExistingAgy = results.some(
-      (res) => res.providerId === "acp-antigravity-acp" || res.providerId === "antigravity-acp",
-    );
-    const combined = hasExistingAgy ? results : [...results, agyResource];
     const snapshot: UsageSnapshot = {
       updatedAt: Date.now(),
-      resources: sortResources(combined),
+      resources: sortResources(results),
     };
     cachedSnapshot = snapshot;
     return snapshot;
@@ -694,19 +547,16 @@ export default async function sidebarUsagePlugin(bb: BbPluginApi) {
       if (!existing) {
         return loadSnapshot(true, true);
       }
-      const updated =
-        pluginId === AGY_PLUGIN_ID && resourceId === AGY_RESOURCE_ID
-          ? await fetchAgyResource(true)
-          : await fetchOneResource(
-              {
-                pluginId: existing.pluginId,
-                resourceId: existing.resourceId,
-                providerId: existing.providerId,
-                label: existing.label,
-                scopeLabel: existing.scopeLabel,
-              },
-              true,
-            );
+      const updated = await fetchOneResource(
+        {
+          pluginId: existing.pluginId,
+          resourceId: existing.resourceId,
+          providerId: existing.providerId,
+          label: existing.label,
+          scopeLabel: existing.scopeLabel,
+        },
+        true,
+      );
       const next: UsageSnapshot = {
         updatedAt: Date.now(),
         resources: sortResources(

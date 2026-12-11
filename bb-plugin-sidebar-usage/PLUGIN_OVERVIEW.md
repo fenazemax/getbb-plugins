@@ -9,4 +9,4 @@ See your AI provider quota limits at a glance without opening a footer popover o
 
 ## How it works
 
-The plugin discovers every BB provider publishing `provider-usage.v1` resources (such as Codex, Claude Code, and OpenCode) and optionally reads local `agy usage --json` quotas when Antigravity CLI is installed. When Claude Code cannot reach Anthropic directly, an optional proxy fallback can be configured in plugin settings.
+The plugin discovers every BB provider publishing `provider-usage.v1` resources (such as Antigravity, Codex, Claude Code, and OpenCode). When Claude Code cannot reach Anthropic directly, an optional proxy fallback can be configured in plugin settings.
