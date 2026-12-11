@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-floating-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "keywords": [
     "bb-plugin",
@@ -18,7 +18,7 @@
     "name": "Floating Reader (PDF & MD)",
     "description": "Draggable, resizable floating window with tabs for reading PDFs and reading/editing Markdown files alongside chat, with ToC and quote-to-chat.",
     "branding": {
-      "icon": "BookOpen"
+      "icon": "FileText"
     },
     "server": "./server.ts",
     "app": "./app.tsx"
