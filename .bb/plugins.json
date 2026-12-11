@@ -7,6 +7,7 @@
     { "name": "external-links", "source": "./bb-plugin-external-links" },
     { "name": "worktree-badges", "source": "./bb-plugin-worktree-badges" },
     { "name": "dock-terminal", "source": "./bb-plugin-dock-terminal" },
-    { "name": "file-explorer", "source": "./bb-plugin-file-explorer" }
+    { "name": "file-explorer", "source": "./bb-plugin-file-explorer" },
+    { "name": "floating-preview", "source": "./bb-plugin-floating-preview" }
   ]
 }

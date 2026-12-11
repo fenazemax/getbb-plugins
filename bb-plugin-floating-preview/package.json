@@ -1,0 +1,45 @@
+{
+  "name": "bb-plugin-floating-preview",
+  "version": "0.1.0",
+  "type": "module",
+  "keywords": [
+    "bb-plugin",
+    "pdf",
+    "markdown",
+    "reader",
+    "floating",
+    "preview"
+  ],
+  "engines": {
+    "bb": ">=0.51",
+    "bbPluginSdk": ">=0.6.216"
+  },
+  "bb": {
+    "name": "Floating Reader (PDF & MD)",
+    "description": "Draggable, resizable floating window with tabs for reading PDFs and reading/editing Markdown files alongside chat, with ToC and quote-to-chat.",
+    "branding": {
+      "icon": "BookOpen"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "bbMarketplace": {
+    "category": "file-viewers-and-editors"
+  },
+  "dependencies": {
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.216",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "bb plugin build"
+  }
+}
