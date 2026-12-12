@@ -1,0 +1,48 @@
+.br-diff-button {
+  display: flex; width: 28px; height: 28px; align-items: center; justify-content: center; border-radius: 6px;
+  color: var(--muted-foreground); cursor: pointer;
+}
+.br-diff-button:hover { background: var(--state-hover, var(--muted)); color: var(--foreground); }
+.br-window {
+  position: fixed; z-index: 70; display: flex; flex-direction: column; outline: none;
+  border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 48px var(--overlay, color-mix(in srgb, var(--foreground) 16%, transparent));
+  background: var(--popover, var(--background)); color: var(--popover-foreground, var(--foreground));
+  overflow: hidden; font-size: 13px;
+}
+.br-toolbar, .br-job, .br-review-top, .br-discussion-head, .br-run summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.br-toolbar { cursor: grab; padding: 8px 12px; touch-action: none; user-select: none; border-bottom: 1px solid var(--border); }
+.br-toolbar strong, .br-job a, .br-run summary strong { flex: 1; overflow-wrap: anywhere; }
+.br-window button, .br-window input, .br-window select {
+  border: 1px solid var(--border); padding: 5px 8px; border-radius: 6px;
+  color: inherit; background: var(--background); min-width: 0;
+}
+.br-window button { cursor: pointer; }
+.br-window button:hover, .br-run summary:hover { background: var(--muted); }
+.br-window button:disabled { opacity: .5; cursor: default; }
+.br-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; }
+.br-controls { display: grid; gap: 7px; padding: 12px; border-bottom: 1px solid var(--border); }
+.br-section, .br-error { padding: 12px; border-bottom: 1px solid var(--border); }
+.br-window h2 { font-size: 16px; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.br-window h3 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+.br-window p { margin: 7px 0 0; overflow-wrap: anywhere; }
+.br-window small, .br-muted { color: var(--muted-foreground); }
+.br-scroll > .br-muted { padding: 0 12px; }
+.br-window a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.br-window a:hover { color: var(--primary); }
+.br-state { border-radius: 5px; background: var(--muted); padding: 2px 6px; font-size: 11px; }
+.br-state[data-status="open"], .br-state[data-status="opened"], .br-state[data-status="success"], .br-state[data-status="APPROVED"] { color: var(--success-foreground, var(--success, inherit)); }
+.br-state[data-status="failed"], .br-state[data-status="failure"], .br-error { color: var(--destructive); }
+.br-error button { margin-left: 8px; }
+.br-review-top { margin-top: 6px; }
+.br-run { border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; }
+.br-run summary { padding: 7px 8px; cursor: pointer; }
+.br-run summary::before { content: "▸"; }
+.br-run[open] summary::before { content: "▾"; }
+.br-job { padding: 6px 8px; border-top: 1px solid var(--border); }
+.br-discussion { margin: 8px 0; border: 1px solid var(--border); border-radius: 6px; }
+.br-discussion-head, .br-comment { padding: 8px; }
+.br-comment + .br-comment, .br-discussion-head + .br-comment { border-top: 1px solid var(--border); }
+.br-comment a { margin-left: 8px; }
+.br-comment p { white-space: pre-wrap; }
+.br-resize { position: absolute; bottom: 1px; right: 1px; width: 15px; height: 15px; cursor: nwse-resize; touch-action: none; }
+.br-resize::after { position: absolute; content: ""; inset: 5px 3px 3px 5px; border-bottom: 2px solid var(--muted-foreground); border-right: 2px solid var(--muted-foreground); }
