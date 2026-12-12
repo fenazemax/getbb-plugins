@@ -701,6 +701,16 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
       );
     });
 
+  const totalDiffStats = useMemo(() => {
+    let additions = 0;
+    let deletions = 0;
+    for (const file of changedFiles) {
+      additions += file.additions;
+      deletions += file.deletions;
+    }
+    return { additions, deletions };
+  }, [changedFiles]);
+
   if (!environmentId) {
     return (
       <div className="fe-panel" data-bb-plugin="file-explorer">
@@ -733,6 +743,15 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
           <Icon name="FolderTree" />
           <span>Файлы</span>
         </button>
+        {changedFiles.length > 0 && (totalDiffStats.additions > 0 || totalDiffStats.deletions > 0) && (
+          <div
+            className="fe-mode-totals"
+            title={`Добавлено строк: ${totalDiffStats.additions}, удалено строк: ${totalDiffStats.deletions}`}
+          >
+            {totalDiffStats.additions > 0 && <span className="fe-add">+{totalDiffStats.additions}</span>}
+            {totalDiffStats.deletions > 0 && <span className="fe-del">−{totalDiffStats.deletions}</span>}
+          </div>
+        )}
       </div>
 
       {error && (

@@ -63,6 +63,19 @@
   background: color-mix(in srgb, var(--foreground) 9%, transparent);
 }
 
+.fe-mode-totals {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
 .fe-toolbar {
   display: flex;
   align-items: center;
