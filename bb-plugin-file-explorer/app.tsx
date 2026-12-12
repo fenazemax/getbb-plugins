@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   definePluginApp,
   experimental_THREAD_INFO_ROW_GROUPS,
+  experimental_useThread,
   useBbNavigate,
   useRealtime,
   useRpc,
@@ -125,68 +126,100 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
     return { type: scope, mergeBaseBranch };
   }, [scope, mergeBaseBranch]);
 
-  const loadChanges = useCallback(async () => {
-    if (!environmentId || !isGitRepo) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [filesRes, viewed, status] = await Promise.all([
-        git.fetchFiles(environmentId, diffTarget, ignoreWhitespace),
-        git.fetchViewed(environmentId, diffTarget),
-        rpc.call("porcelainStatus", { environmentId }),
-      ]);
-      if (filesRes.outcome === "available") {
-        setChangedFiles(filesRes.files);
-        setMergeBaseRef(filesRes.mergeBaseRef);
-        setInitialPatches(filesRes.initialPatches);
-      } else {
-        setChangedFiles([]);
-        if (filesRes.message) setError(filesRes.message);
+  const loadChanges = useCallback(
+    async (silent = false) => {
+      if (!environmentId || !isGitRepo) return;
+      if (!silent) setLoading(true);
+      setError(null);
+      try {
+        const [filesRes, viewed, status] = await Promise.all([
+          git.fetchFiles(environmentId, diffTarget, ignoreWhitespace),
+          git.fetchViewed(environmentId, diffTarget),
+          rpc.call("porcelainStatus", { environmentId }),
+        ]);
+        if (filesRes.outcome === "available") {
+          setChangedFiles(filesRes.files);
+          setMergeBaseRef(filesRes.mergeBaseRef);
+          setInitialPatches(filesRes.initialPatches);
+        } else {
+          setChangedFiles([]);
+          if (filesRes.message) setError(filesRes.message);
+        }
+        setViewedMap(viewed);
+        setPorcelain(status);
+      } catch (cause) {
+        if (!silent) setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        if (!silent) setLoading(false);
       }
-      setViewedMap(viewed);
-      setPorcelain(status);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setLoading(false);
-    }
-  }, [environmentId, isGitRepo, diffTarget, ignoreWhitespace, git, rpc]);
+    },
+    [environmentId, isGitRepo, diffTarget, ignoreWhitespace, git, rpc],
+  );
 
-  const loadWorkspaceFiles = useCallback(async () => {
-    if (!environmentId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await rpc.call("listFiles", { environmentId });
-      setFileEntries(res.entries);
-      setFilesTruncated(res.truncated);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      setLoading(false);
-    }
-  }, [environmentId, rpc]);
+  const loadWorkspaceFiles = useCallback(
+    async (silent = false) => {
+      if (!environmentId) return;
+      if (!silent) setLoading(true);
+      setError(null);
+      try {
+        const res = await rpc.call("listFiles", { environmentId });
+        setFileEntries(res.entries);
+        setFilesTruncated(res.truncated);
+      } catch (cause) {
+        if (!silent) setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [environmentId, rpc],
+  );
 
-  const refreshAll = useCallback(async () => {
-    if (mode === "changes") {
-      await loadChanges();
-    } else {
-      await Promise.all([loadWorkspaceFiles(), isGitRepo ? loadChanges() : Promise.resolve()]);
-    }
-  }, [mode, loadChanges, loadWorkspaceFiles, isGitRepo]);
+  const refreshAll = useCallback(
+    async (silent = false) => {
+      if (mode === "changes") {
+        await loadChanges(silent);
+      } else {
+        await Promise.all([
+          loadWorkspaceFiles(silent),
+          isGitRepo ? loadChanges(silent) : Promise.resolve(),
+        ]);
+      }
+    },
+    [mode, loadChanges, loadWorkspaceFiles, isGitRepo],
+  );
+
+  const threadState = experimental_useThread(threadId);
+  const threadStatus = threadState.status === "ready" ? threadState.thread.status : null;
 
   useEffect(() => {
     if (!environmentId) return;
-    void loadChanges();
+    void loadChanges(false);
   }, [environmentId, loadChanges]);
 
   useEffect(() => {
+    if (!environmentId || !threadStatus) return;
+    void refreshAll(true);
+  }, [environmentId, threadStatus, refreshAll]);
+
+  useEffect(() => {
     if (!environmentId || mode !== "files") return;
-    void loadWorkspaceFiles();
+    void loadWorkspaceFiles(false);
   }, [environmentId, mode, loadWorkspaceFiles]);
 
-  useRealtime("workspace-changed", () => {
-    void refreshAll();
+  useEffect(() => {
+    if (!environmentId) return;
+    const onFocus = () => void refreshAll(true);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [environmentId, refreshAll]);
+
+  useRealtime("workspace-changed", (payload) => {
+    const targetEnvId =
+      payload && typeof payload === "object" && "environmentId" in payload
+        ? (payload as { environmentId?: unknown }).environmentId
+        : null;
+    if (targetEnvId && environmentId && targetEnvId !== environmentId) return;
+    void refreshAll(true);
   });
 
   // Git actions

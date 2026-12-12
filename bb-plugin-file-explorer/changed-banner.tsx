@@ -75,7 +75,7 @@ function useGlobalModalState(): GlobalModalState {
   return state;
 }
 
-const CACHE_TTL_MS = 4_000;
+const CACHE_TTL_MS = 2_000;
 
 function useEnvChanges(environmentId: string | null, threadId?: string) {
   const rpc = useRpc<typeof rpcContract>();
@@ -165,8 +165,13 @@ function useEnvChanges(environmentId: string | null, threadId?: string) {
     void refresh(true);
   }, [environmentId, threadStatus, refresh]);
 
-  useRealtime("workspace-changed", () => {
+  useRealtime("workspace-changed", (payload) => {
     if (!environmentId) return;
+    const targetEnvId =
+      payload && typeof payload === "object" && "environmentId" in payload
+        ? (payload as { environmentId?: unknown }).environmentId
+        : null;
+    if (targetEnvId && targetEnvId !== environmentId) return;
     void refresh(true);
   });
 

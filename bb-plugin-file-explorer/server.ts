@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { watch, type FSWatcher } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
@@ -156,6 +157,132 @@ export default async (bb: BbPluginApi) => {
     bb.realtime.publish("workspace-changed", { environmentId });
   };
 
+  type WatcherEntry = {
+    watcher: FSWatcher;
+    rootPath: string;
+    debounceTimer: ReturnType<typeof setTimeout> | null;
+    lastTouchedAt: number;
+  };
+
+  const watchers = new Map<string, WatcherEntry>();
+  const WATCHER_TTL_MS = 15 * 60_000;
+  const WATCHER_DEBOUNCE_MS = 350;
+
+  const isNoisyWatchPath = (raw: string | Buffer | null): boolean => {
+    if (!raw) return false;
+    const norm = String(raw).replace(/\\/g, "/");
+    if (
+      norm === "node_modules" ||
+      norm.startsWith("node_modules/") ||
+      norm.includes("/node_modules/") ||
+      norm.startsWith("dist/") ||
+      norm.includes("/dist/") ||
+      norm.startsWith(".next/") ||
+      norm.includes("/.next/") ||
+      norm.startsWith(".turbo/") ||
+      norm.includes("/.turbo/")
+    ) {
+      return true;
+    }
+    if (norm === ".git" || norm.startsWith(".git/")) {
+      // Keep HEAD / index / refs changes so commits, branches and staging sync immediately.
+      return !(
+        norm === ".git/HEAD" ||
+        norm === ".git/index" ||
+        norm.startsWith(".git/refs/")
+      );
+    }
+    return false;
+  };
+
+  const scheduleRefresh = (environmentId: string) => {
+    const entry = watchers.get(environmentId);
+    if (!entry) {
+      void refreshGit(environmentId);
+      return;
+    }
+    if (entry.debounceTimer) clearTimeout(entry.debounceTimer);
+    entry.debounceTimer = setTimeout(() => {
+      entry.debounceTimer = null;
+      void refreshGit(environmentId);
+    }, WATCHER_DEBOUNCE_MS);
+  };
+
+  const ensureWatcher = (environmentId: string, rootPath: string | null, canWatchLocally: boolean) => {
+    if (!canWatchLocally || !rootPath) return;
+    const now = Date.now();
+    const existing = watchers.get(environmentId);
+    if (existing && existing.rootPath === rootPath) {
+      existing.lastTouchedAt = now;
+      return;
+    }
+    if (existing) {
+      if (existing.debounceTimer) clearTimeout(existing.debounceTimer);
+      try {
+        existing.watcher.close();
+      } catch {
+        // Ignore close errors.
+      }
+      watchers.delete(environmentId);
+    }
+    try {
+      const watcher = watch(rootPath, { recursive: true }, (_eventType, filename) => {
+        if (isNoisyWatchPath(filename)) return;
+        scheduleRefresh(environmentId);
+      });
+      watcher.on("error", () => {
+        const current = watchers.get(environmentId);
+        if (current?.watcher === watcher) {
+          if (current.debounceTimer) clearTimeout(current.debounceTimer);
+          watchers.delete(environmentId);
+        }
+      });
+      watchers.set(environmentId, {
+        watcher,
+        rootPath,
+        debounceTimer: null,
+        lastTouchedAt: now,
+      });
+    } catch {
+      // Recursive fs.watch may be unavailable on some platforms; thread events still sync.
+    }
+  };
+
+  const watcherPruneInterval = setInterval(() => {
+    const cutoff = Date.now() - WATCHER_TTL_MS;
+    for (const [envId, entry] of watchers.entries()) {
+      if (entry.lastTouchedAt < cutoff) {
+        if (entry.debounceTimer) clearTimeout(entry.debounceTimer);
+        try {
+          entry.watcher.close();
+        } catch {
+          // Ignore close errors.
+        }
+        watchers.delete(envId);
+      }
+    }
+  }, 5 * 60_000);
+
+  bb.events.on("experimental_thread.settled", (payload) => {
+    const envId = "thread" in payload ? payload.thread.environmentId : null;
+    if (envId) {
+      scheduleRefresh(envId);
+    }
+  });
+
+  bb.onDispose(() => {
+    clearInterval(watcherPruneInterval);
+    for (const entry of watchers.values()) {
+      if (entry.debounceTimer) clearTimeout(entry.debounceTimer);
+      try {
+        entry.watcher.close();
+      } catch {
+        // Ignore close errors.
+      }
+    }
+    watchers.clear();
+  });
+
   const readFileSide = async (
     environmentId: string,
     target: DiffTarget,
@@ -192,6 +319,7 @@ export default async (bb: BbPluginApi) => {
   bb.rpc.register(rpcContract, {
     workspaceInfo: async ({ environmentId }) => {
       const { env, canRunLocalGit } = await getEnvironment(environmentId);
+      ensureWatcher(env.id, env.path, canRunLocalGit);
       return {
         environmentId: env.id,
         hostId: env.hostId,
