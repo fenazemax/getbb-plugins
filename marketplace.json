@@ -79,6 +79,21 @@
           "tagPrefix": "bb-plugin-file-explorer/"
         }
       }
+    },
+    {
+      "id": "thread-todos",
+      "displayName": "Thread Todos",
+      "description": "Per-thread task checklist rendered in a collapsible card above the composer.",
+      "tags": ["todos", "tasks", "checklist", "composer"],
+      "author": { "name": "fenazemax", "github": "fenazemax" },
+      "source": {
+        "git": {
+          "url": "https://github.com/fenazemax/getbb-plugins.git",
+          "subdir": "bb-plugin-thread-todos",
+          "range": "^0.1.0",
+          "tagPrefix": "bb-plugin-thread-todos/"
+        }
+      }
     }
   ]
 }
