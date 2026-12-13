@@ -3,6 +3,15 @@ import { hostContract, rpcContract } from "./contract";
 import { is100up } from "./remote";
 
 export default (bb: BbPluginApi) => {
+  bb.settings.define({
+    displayMode: {
+      type: "select",
+      label: "Режим отображения",
+      description: "Показывать «Ветки и ревью» во вкладке правой панели (panel) или в плавающем окне (floating).",
+      options: ["panel", "floating"],
+      default: "panel",
+    },
+  });
   const host = bb.hosts.experimental_client({ contract: hostContract });
   const locate = async (environmentId: string) => {
     const environment = await bb.sdk.environments.get({ environmentId });

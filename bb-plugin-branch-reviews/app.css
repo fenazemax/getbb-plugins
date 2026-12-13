@@ -9,26 +9,33 @@
   background: var(--popover, var(--background)); color: var(--popover-foreground, var(--foreground));
   overflow: hidden; font-size: 13px;
 }
+.br-panel {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%;
+  background: var(--background); color: var(--foreground);
+  overflow: hidden; font-size: 13px;
+}
+.br-panel .br-toolbar { cursor: default; }
 .br-toolbar, .br-job, .br-review-top, .br-discussion-head, .br-run summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .br-toolbar { cursor: grab; padding: 8px 12px; touch-action: none; user-select: none; border-bottom: 1px solid var(--border); }
 .br-toolbar strong, .br-job a, .br-run summary strong { flex: 1; overflow-wrap: anywhere; }
-.br-window button, .br-window input, .br-window select {
+.br-window button, .br-window input, .br-window select,
+.br-panel button, .br-panel input, .br-panel select {
   border: 1px solid var(--border); padding: 5px 8px; border-radius: 6px;
   color: inherit; background: var(--background); min-width: 0;
 }
-.br-window button { cursor: pointer; }
-.br-window button:hover, .br-run summary:hover { background: var(--muted); }
-.br-window button:disabled { opacity: .5; cursor: default; }
+.br-window button, .br-panel button { cursor: pointer; }
+.br-window button:hover, .br-panel button:hover, .br-run summary:hover { background: var(--muted); }
+.br-window button:disabled, .br-panel button:disabled { opacity: .5; cursor: default; }
 .br-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 12px; }
 .br-controls { display: grid; gap: 7px; padding: 12px; border-bottom: 1px solid var(--border); }
 .br-section, .br-error { padding: 12px; border-bottom: 1px solid var(--border); }
-.br-window h2 { font-size: 16px; margin: 8px 0 4px; overflow-wrap: anywhere; }
-.br-window h3 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
-.br-window p { margin: 7px 0 0; overflow-wrap: anywhere; }
-.br-window small, .br-muted { color: var(--muted-foreground); }
+.br-window h2, .br-panel h2 { font-size: 16px; margin: 8px 0 4px; overflow-wrap: anywhere; }
+.br-window h3, .br-panel h3 { font-size: 13px; font-weight: 650; margin: 0 0 10px; }
+.br-window p, .br-panel p { margin: 7px 0 0; overflow-wrap: anywhere; }
+.br-window small, .br-panel small, .br-muted { color: var(--muted-foreground); }
 .br-scroll > .br-muted { padding: 0 12px; }
-.br-window a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-.br-window a:hover { color: var(--primary); }
+.br-window a, .br-panel a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.br-window a:hover, .br-panel a:hover { color: var(--primary); }
 .br-state { border-radius: 5px; background: var(--muted); padding: 2px 6px; font-size: 11px; }
 .br-state[data-status="open"], .br-state[data-status="opened"], .br-state[data-status="success"], .br-state[data-status="APPROVED"] { color: var(--success-foreground, var(--success, inherit)); }
 .br-state[data-status="failed"], .br-state[data-status="failure"], .br-error { color: var(--destructive); }
@@ -62,13 +69,13 @@
 .br-ci-count.is-success { background: color-mix(in srgb, #22c55e 16%, transparent); color: #4ade80; }
 .br-ci-count.is-failure { background: color-mix(in srgb, #ef4444 18%, transparent); color: #f87171; }
 .br-timing { white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.br-window a.br-ci-link { text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.br-window a.br-ci-link:hover { text-decoration: underline; }
-.br-window a.br-ci-ext {
+.br-window a.br-ci-link, .br-panel a.br-ci-link { text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-window a.br-ci-link:hover, .br-panel a.br-ci-link:hover { text-decoration: underline; }
+.br-window a.br-ci-ext, .br-panel a.br-ci-ext {
   flex: 0 0 auto; text-decoration: none; color: var(--muted-foreground);
   padding: 1px 5px; border-radius: 4px; font-size: 12px; line-height: 1.2;
 }
-.br-window a.br-ci-ext:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); }
+.br-window a.br-ci-ext:hover, .br-panel a.br-ci-ext:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); color: var(--foreground); }
 .br-discussion { margin: 8px 0; border: 1px solid var(--border); border-radius: 6px; }
 .br-discussion-head, .br-comment { padding: 8px; }
 .br-comment + .br-comment, .br-discussion-head + .br-comment { border-top: 1px solid var(--border); }

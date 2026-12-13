@@ -208,38 +208,16 @@ const windowBounds = (x: number, y: number, width: number, height: number) => {
   return { x: Math.max(8, Math.min(x, window.innerWidth - w - 8)), y: Math.max(8, Math.min(y, window.innerHeight - h - 8)), width: w, height: h };
 };
 
-export default ({ environmentId, close }: { environmentId: string; close: () => void }) => {
+type ReviewsContentProps = {
+  environmentId: string;
+  onPopOut?: () => void;
+  close?: () => void;
+  headerProps?: Record<string, unknown>;
+};
+
+const ReviewsContent = ({ environmentId, onPopOut, close, headerProps }: ReviewsContentProps) => {
   const { repository, selection, data, error, loading, choose, refresh } = useReviews(environmentId);
-  const [bounds, setBounds] = useState(() => windowBounds(window.innerWidth - 620, 80, 590, window.innerHeight - 150));
-  const pointer = useRef<{ id: number; x: number; y: number; resize: boolean; initial: typeof bounds } | null>(null);
   const [query, setQuery] = useState("");
-  const panel = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const previous = document.activeElement;
-    panel.current?.focus();
-    const resize = () => setBounds(b => windowBounds(b.x, b.y, b.width, b.height));
-    window.addEventListener("resize", resize);
-    return () => {
-      window.removeEventListener("resize", resize);
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    };
-  }, []);
-
-  const begin = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || (event.target instanceof Element && event.target.closest("button"))) return;
-    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, initial: bounds, resize: event.currentTarget.dataset.resize === "true" };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const move = (event: PointerEvent<HTMLElement>) => {
-    const drag = pointer.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    const { x, y, width, height } = drag.initial;
-    setBounds(drag.resize ? windowBounds(x, y, width + dx, height + dy) : windowBounds(x + dx, y + dy, width, height));
-  };
-  const stop = () => { pointer.current = null; };
   const updateQuery = (event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value);
   const selectRemote = (event: ChangeEvent<HTMLSelectElement>) => {
     setQuery("");
@@ -256,16 +234,13 @@ export default ({ environmentId, close }: { environmentId: string; close: () => 
   const provider = repository?.remote.provider;
   const kind = provider === "gitlab" ? "MR" : "PR";
   const branches = repository?.branches.filter(branch => branch.name === selection?.branch || branch.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
-  const pointerHandlers = { onPointerDown: begin, onPointerMove: move, onPointerUp: stop, onPointerCancel: stop, onLostPointerCapture: stop };
 
-  return createPortal(<section ref={panel} tabIndex={-1} role="dialog" aria-label="Ветки и ревью"
-    data-bb-plugin="branch-reviews" data-bb-plugin-root="branch-reviews" className="br-window"
-    style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}
-    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
-    <header className="br-toolbar" {...pointerHandlers}>
+  return <>
+    <header className="br-toolbar" {...headerProps}>
       <strong>Ветки и ревью</strong>
+      {onPopOut && <button type="button" onClick={onPopOut} aria-label="Открыть в плавающем окне" title="Открыть в плавающем окне">↗</button>}
       <button type="button" onClick={forceRefresh} disabled={loading} aria-label="Обновить" title="Обновить">↻</button>
-      <button type="button" onClick={close} aria-label="Закрыть" title="Закрыть">×</button>
+      {close && <button type="button" onClick={close} aria-label="Закрыть" title="Закрыть">×</button>}
     </header>
     <div className="br-scroll" aria-busy={loading}>
       {repository && <div className="br-controls">
@@ -302,6 +277,52 @@ export default ({ environmentId, close }: { environmentId: string; close: () => 
         <Results data={data} />
       </>}
     </div>
+  </>;
+};
+
+export const ReviewsPanel = ({ environmentId, onPopOut }: { environmentId: string; onPopOut?: () => void }) => (
+  <section className="br-panel" data-bb-plugin="branch-reviews" aria-label="Ветки и ревью">
+    <ReviewsContent environmentId={environmentId} onPopOut={onPopOut} />
+  </section>
+);
+
+export default ({ environmentId, close }: { environmentId: string; close: () => void }) => {
+  const [bounds, setBounds] = useState(() => windowBounds(window.innerWidth - 620, 80, 590, window.innerHeight - 150));
+  const pointer = useRef<{ id: number; x: number; y: number; resize: boolean; initial: typeof bounds } | null>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement;
+    panel.current?.focus();
+    const resize = () => setBounds(b => windowBounds(b.x, b.y, b.width, b.height));
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
+
+  const begin = (event: PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || (event.target instanceof Element && event.target.closest("button"))) return;
+    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, initial: bounds, resize: event.currentTarget.dataset.resize === "true" };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const move = (event: PointerEvent<HTMLElement>) => {
+    const drag = pointer.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    const { x, y, width, height } = drag.initial;
+    setBounds(drag.resize ? windowBounds(x, y, width + dx, height + dy) : windowBounds(x + dx, y + dy, width, height));
+  };
+  const stop = () => { pointer.current = null; };
+  const pointerHandlers = { onPointerDown: begin, onPointerMove: move, onPointerUp: stop, onPointerCancel: stop, onLostPointerCapture: stop };
+
+  return createPortal(<section ref={panel} tabIndex={-1} role="dialog" aria-label="Ветки и ревью"
+    data-bb-plugin="branch-reviews" data-bb-plugin-root="branch-reviews" className="br-window"
+    style={{ left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height }}
+    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
+    <ReviewsContent environmentId={environmentId} close={close} headerProps={pointerHandlers} />
     <div className="br-resize" data-resize="true" aria-hidden="true" {...pointerHandlers} />
   </section>, document.body);
 };
