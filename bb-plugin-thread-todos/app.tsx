@@ -21,19 +21,19 @@ function TodoStatusControl({
   if (todo.status === "in_progress") {
     return (
       <Icon
-        name="Loader2"
+        name="Spinner"
         className="size-4 shrink-0 animate-spin text-primary"
       />
     );
   }
   if (todo.status === "failed") {
     return (
-      <Icon name="CircleAlert" className="size-4 shrink-0 text-destructive" />
+      <Icon name="AlertTriangle" className="size-4 shrink-0 text-destructive" />
     );
   }
   if (todo.status === "skipped") {
     return (
-      <Icon name="CircleMinus" className="size-4 shrink-0 text-muted-foreground" />
+      <Icon name="Minus" className="size-4 shrink-0 text-muted-foreground" />
     );
   }
   return (
@@ -112,7 +112,7 @@ function ThreadTodosCard({ threadId }: { threadId: string }) {
         },
       }}
     >
-      <ul className="space-y-1.5 text-sm">
+      <ul className="space-y-1.5 px-3 py-2 text-sm">
         {todos.map((todo) => (
           <li key={todo.id} className="flex items-center gap-2.5">
             <TodoStatusControl
