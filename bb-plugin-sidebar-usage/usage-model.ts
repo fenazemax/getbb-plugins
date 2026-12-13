@@ -76,15 +76,15 @@ function windowDurationRank(window: UsageWindow): number {
 export function pickPrimaryWindow(windows: readonly UsageWindow[]): UsageWindow | null {
   if (windows.length === 0) return null;
   let best = windows[0]!;
+  let bestPercent = clampPercent(best.usedPercent);
   let bestRank = windowDurationRank(best);
   for (let i = 1; i < windows.length; i += 1) {
     const candidate = windows[i]!;
+    const pct = clampPercent(candidate.usedPercent);
     const rank = windowDurationRank(candidate);
-    if (
-      rank < bestRank ||
-      (rank === bestRank && clampPercent(candidate.usedPercent) > clampPercent(best.usedPercent))
-    ) {
+    if (pct > bestPercent || (pct === bestPercent && rank < bestRank)) {
       best = candidate;
+      bestPercent = pct;
       bestRank = rank;
     }
   }

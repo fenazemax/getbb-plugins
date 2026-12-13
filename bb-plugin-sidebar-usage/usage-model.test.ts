@@ -41,14 +41,18 @@ const opencodeWindows: UsageWindow[] = [
 ];
 
 describe("pickPrimaryWindow", () => {
-  it("picks five-hour over weekly and monthly regardless of order", () => {
+  it("picks the window with the highest usedPercent regardless of duration", () => {
     const reversed = [...opencodeWindows].reverse();
-    expect(pickPrimaryWindow(reversed)?.id).toBe("0:5 hour");
+    expect(pickPrimaryWindow(reversed)?.id).toBe("2:Monthly");
+    expect(pickPrimaryWindow(opencodeWindows)?.id).toBe("2:Monthly");
   });
 
-  it("falls back to weekly when no five-hour window exists", () => {
-    const weeklyOnly = opencodeWindows.slice(1);
-    expect(pickPrimaryWindow(weeklyOnly)?.id).toBe("1:Weekly");
+  it("prefers shorter window as tie-breaker when percentages are equal", () => {
+    const equalPercent: UsageWindow[] = [
+      { id: "wk", kind: "weekly", label: "Weekly", usedPercent: 0, resetsAt: null, model: null },
+      { id: "5h", kind: "five-hour", label: "5 hour", usedPercent: 0, resetsAt: null, model: null },
+    ];
+    expect(pickPrimaryWindow(equalPercent)?.id).toBe("5h");
   });
 
   it("returns the single window when provider exposes only one", () => {
@@ -60,7 +64,7 @@ describe("pickPrimaryWindow", () => {
     expect(pickPrimaryWindow([])).toBeNull();
   });
 
-  it("picks the most loaded five-hour window when multiple groups have 5h windows", () => {
+  it("picks the most loaded window across all groups and durations", () => {
     const windows = buildAgyUsageWindows([
       {
         name: "Claude and GPT models",
@@ -94,17 +98,22 @@ describe("pickPrimaryWindow", () => {
     expect(windows[0]!.label).toBe("5 hour");
     expect(windows[0]!.model).toBe("Claude and GPT models");
     const primary = pickPrimaryWindow(windows);
-    expect(primary?.id).toBe("Gemini Models:gemini-5h");
-    expect(primary?.usedPercent).toBe(28);
+    expect(primary?.id).toBe("Gemini Models:gemini-weekly");
+    expect(primary?.usedPercent).toBe(68);
   });
 });
 
 describe("findSecondaryWarning", () => {
-  it("detects critical monthly window when five-hour is primary and 0%", () => {
-    const primary = pickPrimaryWindow(opencodeWindows);
-    const warning = findSecondaryWarning(opencodeWindows, primary?.id ?? null, 85);
+  it("detects secondary warning when another window crosses threshold", () => {
+    const windows: UsageWindow[] = [
+      { id: "5h", kind: "five-hour", label: "5h", usedPercent: 95, resetsAt: null, model: null },
+      { id: "mo", kind: "custom", label: "Monthly", usedPercent: 92, resetsAt: null, model: null },
+    ];
+    const primary = pickPrimaryWindow(windows);
+    expect(primary?.id).toBe("5h");
+    const warning = findSecondaryWarning(windows, primary?.id ?? null, 85);
     expect(warning).not.toBeNull();
-    expect(warning?.window.id).toBe("2:Monthly");
+    expect(warning?.window.id).toBe("mo");
     expect(warning?.tone).toBe("critical");
   });
 

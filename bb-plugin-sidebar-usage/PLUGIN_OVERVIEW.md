@@ -3,7 +3,7 @@ See your AI provider quota limits at a glance without opening a footer popover o
 ## What you get
 
 - Compact, always-visible usage bars mounted directly above the BB sidebar footer, one row per active provider.
-- Automatic selection of the shortest quota window (such as 5-hour session limits) with a subtle indicator dot when a longer window (weekly or monthly) crosses your warning threshold.
+- Automatic selection of the highest-utilization quota window across all active limits (5-hour, weekly, monthly, or model groups), falling back to the shortest window on a tie.
 - Click any provider row to open a popover showing every quota window, exact and relative reset times, plan tier, account email, and a manual refresh button.
 - Automatic background refresh on a configurable interval and after agent turns finish.
 
