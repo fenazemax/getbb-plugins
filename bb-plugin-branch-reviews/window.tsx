@@ -8,6 +8,8 @@ import { safeLink } from "./remote";
 const labels: Record<string, string> = {
   open: "Открыт", opened: "Открыт", draft: "Черновик", success: "Пройдено", failure: "Ошибка", failed: "Ошибка",
   running: "Выполняется", in_progress: "Выполняется", pending: "Ожидает", queued: "В очереди", waiting: "Ожидает",
+  preparing: "Подготовка", created: "Создано", waiting_for_resource: "Ожидание ресурса", scheduled: "Запланировано",
+  requested: "Запрошено", startup_failure: "Ошибка запуска", stale: "Устарело",
   canceled: "Отменено", cancelled: "Отменено", skipped: "Пропущено", manual: "Ручной запуск", neutral: "Нейтрально",
   timed_out: "Истекло время", action_required: "Нужно действие", blocked: "Заблокирован", clean: "Готов к слиянию",
   mergeable: "Готов к слиянию", dirty: "Конфликт", conflict: "Конфликт", behind: "Ветка отстаёт",
@@ -18,12 +20,82 @@ const labels: Record<string, string> = {
 const status = (value: string) => labels[value] ?? value.replaceAll("_", " ");
 const timestamp = (value: number | string) => new Date(value).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
 const runtime = (seconds: number) => seconds >= 60 ? Math.floor(seconds / 60) + " мин " + seconds % 60 + " с" : seconds + " с";
-const Link = ({ url, children }: { url: string; children: string }) => {
+const Link = ({ url, children, className, title }: { url: string; children: string; className?: string; title?: string }) => {
   const href = safeLink(url);
-  return href ? <UrlLink href={href}>{children}</UrlLink> : <span>{children}</span>;
+  return href ? <UrlLink href={href} className={className} title={title}>{children}</UrlLink> : <span className={className} title={title}>{children}</span>;
 };
+
+type CiTone = "pending" | "success" | "failure" | "neutral";
+const PENDING_STATUSES = new Set([
+  "running", "in_progress", "pending", "queued", "waiting", "preparing", "created",
+  "waiting_for_resource", "scheduled", "requested",
+]);
+const FAILURE_STATUSES = new Set(["failure", "failed", "timed_out", "action_required", "startup_failure"]);
+
+const ciTone = (value: string): CiTone => {
+  const normalized = value.toLowerCase();
+  if (normalized === "success") return "success";
+  if (FAILURE_STATUSES.has(normalized)) return "failure";
+  if (PENDING_STATUSES.has(normalized)) return "pending";
+  return "neutral";
+};
+
+const hasPendingCi = (data: Details | null): boolean =>
+  Boolean(data?.runs.some(run => ciTone(run.status) === "pending" || run.jobs.some(job => ciTone(job.status) === "pending")));
+
+const CiStatusIcon = ({ value }: { value: string }) => {
+  const tone = ciTone(value);
+  const label = status(value);
+  return (
+    <span className={`br-ci-icon is-${tone}`} title={label} role="img" aria-label={label}>
+      {tone === "pending" ? (
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="br-ci-spinner">
+          <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+          <path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      ) : tone === "success" ? (
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="currentColor" />
+          <path d="M5 8.2 7.1 10.3 11.2 5.8" stroke="#09090b" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : tone === "failure" ? (
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="7" fill="currentColor" />
+          <path d="M5.5 5.5 10.5 10.5M10.5 5.5 5.5 10.5" stroke="#09090b" strokeWidth="1.9" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M5.5 8h5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      )}
+    </span>
+  );
+};
+
+const RunSummaryBadge = ({ jobs }: { jobs: Job[] }) => {
+  if (!jobs.length) return null;
+  let passed = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    const tone = ciTone(job.status);
+    if (tone === "success") passed += 1;
+    else if (tone === "failure") failed += 1;
+  }
+  if (failed > 0) {
+    const text = failed === 1 ? "1 ошибка" : `${failed} ошибки`;
+    return <span className="br-ci-count is-failure" title={`Пройдено: ${passed} из ${jobs.length}, ошибок: ${failed}`}>{text}</span>;
+  }
+  const allPassed = passed === jobs.length;
+  return (
+    <span className={`br-ci-count${allPassed ? " is-success" : ""}`} title={`Пройдено заданий: ${passed} из ${jobs.length}`}>
+      {passed}/{jobs.length}
+    </span>
+  );
+};
+
 const State = ({ value }: { value: string }) => <span className="br-state" data-status={value}>{status(value)}</span>;
-const Timing = ({ job }: { job: Job }) => <small>
+const Timing = ({ job }: { job: Job }) => <small className="br-timing">
   {job.duration !== null ? runtime(job.duration) : ""}{job.date ? (job.duration === null ? "" : " · ") + timestamp(job.date) : ""}
 </small>;
 const Results = ({ data }: { data: Details }) => <>
@@ -31,10 +103,19 @@ const Results = ({ data }: { data: Details }) => <>
     <h3>Проверки CI</h3>
     {!data.runs.length && <p className="br-muted">{data.publishedSha ? "Для этого коммита пока нет проверок." : "Ветка ещё не опубликована."}</p>}
     {data.runs.map(run => <details className="br-run" key={run.id} open>
-      <summary><strong>{run.name}</strong><State value={run.status} /><Timing job={run} /></summary>
-      <div className="br-job"><Link url={run.url}>Открыть запуск ↗</Link><small>Заданий: {run.jobs.length}</small></div>
+      <summary>
+        <CiStatusIcon value={run.status} />
+        <strong className="br-run-name">{run.name}</strong>
+        <RunSummaryBadge jobs={run.jobs} />
+        <Timing job={run} />
+        <span onClick={event => event.stopPropagation()}>
+          <Link url={run.url} className="br-ci-ext" title="Открыть запуск в браузере">↗</Link>
+        </span>
+      </summary>
       {run.jobs.map(job => <div className="br-job" key={job.id}>
-        <Link url={job.url}>{job.name}</Link><State value={job.status} /><Timing job={job} />
+        <CiStatusIcon value={job.status} />
+        <Link url={job.url} className="br-ci-link">{job.name}</Link>
+        <Timing job={job} />
       </div>)}
     </details>)}
   </section>
@@ -101,9 +182,15 @@ const useReviews = (environmentId: string) => {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => { void refresh(undefined, true); }, 60_000);
-    return () => { request.current += 1; window.clearInterval(timer); };
+    return () => { request.current += 1; };
   }, [environmentId]);
+
+  const ciActive = hasPendingCi(data);
+  useEffect(() => {
+    const intervalMs = ciActive ? 15_000 : 60_000;
+    const timer = window.setInterval(() => { void refresh(undefined, true); }, intervalMs);
+    return () => { window.clearInterval(timer); };
+  }, [environmentId, ciActive]);
 
   const choose = (next: Selection) => {
     if (!selection || keyOf(next) !== keyOf(selection)) {
