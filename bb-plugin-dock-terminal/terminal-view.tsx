@@ -16,6 +16,44 @@ export const combineOutput = (chunks: Array<{ dataBase64: string }>) => {
   decoded.forEach((chunk) => { bytes.set(chunk, offset); offset += chunk.length; });
   return bytes;
 };
+export const attachClipboardShortcuts = (
+  terminal: Pick<Terminal, "attachCustomKeyEventHandler" | "hasSelection" | "getSelection" | "clearSelection" | "paste">,
+  clipboard: Pick<Clipboard, "readText" | "writeText"> | undefined = globalThis.navigator?.clipboard,
+) => {
+  terminal.attachCustomKeyEventHandler((event) => {
+    if (event.type !== "keydown") return true;
+    if (!event.ctrlKey || event.altKey || event.metaKey) return true;
+    const key = event.key.toLowerCase();
+    const isCopy = event.code === "KeyC" || key === "c";
+    const isPaste = event.code === "KeyV" || key === "v";
+
+    if (isCopy) {
+      if (terminal.hasSelection()) {
+        const text = terminal.getSelection();
+        if (text && clipboard?.writeText) {
+          void clipboard.writeText(text).catch(() => {});
+        }
+        terminal.clearSelection();
+        event.preventDefault();
+        return false;
+      }
+      return !event.shiftKey;
+    }
+
+    if (isPaste) {
+      if (clipboard?.readText) {
+        event.preventDefault();
+        void clipboard.readText().then((text) => {
+          if (text) terminal.paste(text);
+        }).catch(() => {});
+      }
+      return false;
+    }
+
+    return true;
+  });
+};
+
 export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size: Grid) => void; owner?: symbol }) => {
   const sdk = useSdk();
   const owned = useTerminalLease(id, owner);
@@ -29,6 +67,7 @@ export const TerminalView = ({ id, onSize, owner }: { id: string; onSize?: (size
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(element);
+    attachClipboardShortcuts(terminal);
     let timer: ReturnType<typeof setTimeout>;
     let resizeTimer: ReturnType<typeof setTimeout>;
     let cursor: number | undefined;

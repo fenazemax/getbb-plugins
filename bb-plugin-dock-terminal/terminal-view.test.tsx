@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { TerminalView } from "./terminal-view";
+import { attachClipboardShortcuts, TerminalView } from "./terminal-view";
 const mocks = vi.hoisted(() => ({ output: vi.fn(), resize: vi.fn(), input: vi.fn(), opened: vi.fn(), written: vi.fn(), disposed: vi.fn() }));
 vi.mock("@get-bb/plugin-sdk/app", () => {
   const sdk = { terminals: mocks };
@@ -10,6 +10,7 @@ vi.mock("@get-bb/plugin-sdk/app", () => {
 vi.mock("@xterm/xterm", () => ({ Terminal: class {
   cols = 100; rows = 20; options = { fontFamily: "Consolas, monospace" };
   loadAddon() {} open() { mocks.opened(); } focus() {}
+  attachCustomKeyEventHandler() {} hasSelection() { return false; } getSelection() { return ""; } clearSelection() {} paste() {}
   onData() { return { dispose() {} }; } onBinary() { return { dispose() {} }; }
   write(bytes: Uint8Array, callback?: () => void) { mocks.written(bytes); callback?.(); }
   dispose() { mocks.disposed(); }
@@ -72,4 +73,43 @@ it("measures a blocked view without issuing competing PTY requests", async () =>
   expect(onSize).toHaveBeenCalledWith({ cols: 100, rows: 20 });
   expect(mocks.resize).toHaveBeenCalledTimes(1);
   expect(mocks.output).toHaveBeenCalledTimes(1);
+});
+
+it("handles Windows Ctrl+C/V copy and paste including Russian keyboard layout", async () => {
+  let handler!: (event: KeyboardEvent) => boolean;
+  let selection = "hello world";
+  const paste = vi.fn();
+  const clearSelection = vi.fn(() => { selection = ""; });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const readText = vi.fn().mockResolvedValue("pasted text");
+
+  attachClipboardShortcuts(
+    {
+      attachCustomKeyEventHandler: (fn) => { handler = fn; },
+      hasSelection: () => selection.length > 0,
+      getSelection: () => selection,
+      clearSelection,
+      paste,
+    },
+    { writeText, readText },
+  );
+
+  // Ctrl+C with selection copies and does not send SIGINT
+  const copyEv = new KeyboardEvent("keydown", { ctrlKey: true, key: "с", code: "KeyC", cancelable: true });
+  expect(handler(copyEv)).toBe(false);
+  expect(writeText).toHaveBeenCalledWith("hello world");
+  expect(clearSelection).toHaveBeenCalledTimes(1);
+  expect(copyEv.defaultPrevented).toBe(true);
+
+  // Plain Ctrl+C without selection passes SIGINT through
+  const sigintEv = new KeyboardEvent("keydown", { ctrlKey: true, key: "c", code: "KeyC", cancelable: true });
+  expect(handler(sigintEv)).toBe(true);
+
+  // Ctrl+V (even on Russian layout) pastes from clipboard
+  const pasteEv = new KeyboardEvent("keydown", { ctrlKey: true, key: "м", code: "KeyV", cancelable: true });
+  expect(handler(pasteEv)).toBe(false);
+  expect(pasteEv.defaultPrevented).toBe(true);
+  await Promise.resolve();
+  expect(readText).toHaveBeenCalledTimes(1);
+  expect(paste).toHaveBeenCalledWith("pasted text");
 });
