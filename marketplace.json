@@ -21,21 +21,6 @@
       }
     },
     {
-      "id": "external-links",
-      "displayName": "External Links",
-      "description": "Open clicked external http(s) links in the OS default browser instead of BB's built-in browser.",
-      "tags": ["links", "browser", "external"],
-      "author": { "name": "fenazemax", "github": "fenazemax" },
-      "source": {
-        "git": {
-          "url": "https://github.com/fenazemax/getbb-plugins.git",
-          "subdir": "bb-plugin-external-links",
-          "range": "^0.1.0",
-          "tagPrefix": "bb-plugin-external-links/"
-        }
-      }
-    },
-    {
       "id": "worktree-badges",
       "displayName": "Worktree Badges",
       "description": "Show each thread's worktree or branch name directly under its title in BB's sidebar.",
