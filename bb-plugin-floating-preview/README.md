@@ -16,3 +16,11 @@ Draggable, resizable floating reader window inside BB with tabs for **PDF** and 
 ```bash
 bb plugin install git:https://github.com/fenazemax/getbb-plugins.git@main --plugin floating-preview
 ```
+
+## Optional CLI (`open`)
+
+You can open any local `.pdf`, `.md`, `.markdown`, or `.mdx` file in Floating Reader from a shell (or bind it to your OS file association if desired — nothing is registered automatically):
+
+```bash
+bb floating-preview open "C:\path\to\file.md"
+```

@@ -231,4 +231,49 @@ export default async (bb: BbPluginApi) => {
       };
     },
   });
+
+  bb.cli.register({
+    name: "floating-preview",
+    summary: "Open local PDF or Markdown files in Floating Reader",
+    commands: [
+      {
+        name: "open",
+        summary: "Open a local .md/.markdown/.mdx/.pdf file in Floating Reader",
+        usage: "bb floating-preview open <path>",
+      },
+    ],
+    async run(argv) {
+      const [command, ...rest] = argv;
+      if (command !== "open" || rest.length === 0) {
+        return {
+          exitCode: 1,
+          stderr: "Usage: bb floating-preview open <path>",
+        };
+      }
+      const rawPath = rest.join(" ").trim().replace(/^["']|["']$/g, "");
+      if (!rawPath) {
+        return { exitCode: 1, stderr: "Empty file path." };
+      }
+      const absPath = path.resolve(rawPath);
+      const kind = detectDocKind(absPath);
+      if (!kind) {
+        return {
+          exitCode: 1,
+          stderr: "Supported extensions: .pdf, .md, .markdown, .mdx",
+        };
+      }
+      const info = await stat(absPath).catch(() => null);
+      if (!info || !info.isFile()) {
+        return {
+          exitCode: 1,
+          stderr: `File not found: ${absPath}`,
+        };
+      }
+      bb.realtime.publish("open-local-file", { path: absPath, kind });
+      return {
+        exitCode: 0,
+        stdout: `Opened in Floating Reader: ${absPath}`,
+      };
+    },
+  });
 };

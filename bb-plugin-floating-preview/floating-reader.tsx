@@ -13,6 +13,7 @@ import {
   experimental_appendQuoteToDraft,
   experimental_useActiveComposer,
   useBbContext,
+  useRealtime,
   useRpc,
   useSdk,
   type PluginFileOpenerSource,
@@ -132,6 +133,23 @@ export function FloatingReaderOverlay() {
   const sdk = useSdk();
   const bbCtx = useBbContext();
   const activeComposer = experimental_useActiveComposer();
+
+  useRealtime("open-local-file", (payload) => {
+    if (
+      payload &&
+      typeof payload === "object" &&
+      "path" in payload &&
+      typeof (payload as { path?: unknown }).path === "string"
+    ) {
+      const filePath = (payload as { path: string }).path;
+      const rawKind = (payload as { kind?: unknown }).kind;
+      const kind =
+        rawKind === "pdf" || rawKind === "markdown"
+          ? rawKind
+          : detectDocKindFromPath(filePath) ?? "markdown";
+      openLocalTab(filePath, kind);
+    }
+  });
 
   const [docsByTab, setDocsByTab] = useState<Map<string, LoadedDoc>>(() => new Map());
   const [draftsByTab, setDraftsByTab] = useState<Map<string, string>>(() => new Map());
