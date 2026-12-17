@@ -6,6 +6,7 @@ import {
   useRpc,
 } from "@get-bb/plugin-sdk/app";
 import { UiIcon as Icon } from "./icons";
+import { BB_PREVIEW_EDITOR_OPENER } from "./bb-preview-editor";
 import type { InitialPatch } from "./git-client";
 import type { ChangedFile, DiffTarget, PorcelainStatus, rpcContract } from "./contract";
 import { buildCompactTree, fileIconName, filterChangedFiles, statusBadge, type TreeNode } from "./tree";
@@ -66,7 +67,7 @@ export function DiffModal(props: DiffModalProps) {
   const rpc = useRpc<typeof rpcContract>();
   const navigate = useBbNavigate();
 
-  const [viewMode, setViewMode] = useState<"split" | "unified">("split");
+  const [viewMode, setViewMode] = useState<"split" | "unified">("unified");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -226,6 +227,7 @@ export function DiffModal(props: DiffModalProps) {
     navigate.experimental_openFilePreview({
       target: { kind: "workspace", environmentId, path: currentFile.path },
       location: null,
+      opener: BB_PREVIEW_EDITOR_OPENER,
     });
     onClose();
   };
@@ -521,8 +523,8 @@ export function DiffModal(props: DiffModalProps) {
                     <button
                       type="button"
                       className="fe-icon-btn"
-                      title="Открыть файл в BB"
-                      aria-label="Open file"
+                      title="Открыть и редактировать в BB"
+                      aria-label="Open editable file in BB"
                       onClick={openPreview}
                     >
                       <Icon name="ExternalLink" />

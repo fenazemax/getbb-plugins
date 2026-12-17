@@ -18,6 +18,7 @@ import {
   GlobalDiffOverlay,
   useChangedFilesBannerVisible,
 } from "./changed-banner";
+import { BB_PREVIEW_EDITOR_OPENER, BbPreviewEditor } from "./bb-preview-editor";
 import { DiffModal } from "./diff-modal";
 import { EditorModal } from "./editor-modal";
 import { useGitClient, type InitialPatch } from "./git-client";
@@ -304,6 +305,7 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
           navigate.experimental_openFilePreview({
             target: { kind: "workspace", environmentId, path: res.path },
             location: null,
+            opener: BB_PREVIEW_EDITOR_OPENER,
           });
         }
       } else if (prompt.kind === "create-folder") {
@@ -608,6 +610,7 @@ function ExplorerPanel({ threadId }: { threadId: string }) {
                 navigate.experimental_openFilePreview({
                   target: { kind: "workspace", environmentId, path: node.path },
                   location: null,
+                  opener: BB_PREVIEW_EDITOR_OPENER,
                 });
               }
             }}
@@ -1084,6 +1087,12 @@ button[aria-label="Show diff panel"],
 
 export default definePluginApp((app) => {
   app.experimental_icons.register({ name: "file-explorer/folder-tree", component: FolderTreeSvg });
+  app.slots.fileOpener({
+    id: BB_PREVIEW_EDITOR_OPENER,
+    title: "File Explorer Editor",
+    extensions: [],
+    component: BbPreviewEditor,
+  });
   app.contentScripts.register({
     id: "hide-builtin-diff-tab",
     mount: ({ signal }) => {
