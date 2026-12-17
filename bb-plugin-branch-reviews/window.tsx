@@ -199,7 +199,14 @@ const useReviews = (environmentId: string) => {
       void refresh(next);
     }
   };
-  return { repository, selection, data, error, loading, choose, refresh };
+  const merge = async (reviewKey: string) => {
+    const current = live.current.selection;
+    if (!current) throw new Error("Сначала выбери ветку и PR или MR.");
+    const result = await live.current.rpc.call("merge", { environmentId, ...current, reviewKey });
+    await refresh(current, true);
+    return result;
+  };
+  return { repository, selection, data, error, loading, choose, refresh, merge };
 };
 
 const windowBounds = (x: number, y: number, width: number, height: number) => {
@@ -216,50 +223,87 @@ type ReviewsContentProps = {
 };
 
 const ReviewsContent = ({ environmentId, onPopOut, close, headerProps }: ReviewsContentProps) => {
-  const { repository, selection, data, error, loading, choose, refresh } = useReviews(environmentId);
+  const { repository, selection, data, error, loading, choose, refresh, merge } = useReviews(environmentId);
   const [query, setQuery] = useState("");
+  const [mergingKey, setMergingKey] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+  const clearAction = () => {
+    setActionError("");
+    setNotice("");
+  };
   const updateQuery = (event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value);
   const selectRemote = (event: ChangeEvent<HTMLSelectElement>) => {
     setQuery("");
+    clearAction();
     choose({ remote: event.target.value, branch: repository?.current ?? "" });
   };
   const selectBranch = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (repository) choose({ remote: repository.remote.name, branch: event.target.value });
+    if (repository) {
+      clearAction();
+      choose({ remote: repository.remote.name, branch: event.target.value });
+    }
   };
   const selectReview = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (selection) choose({ ...selection, reviewKey: event.target.value });
+    if (selection) {
+      clearAction();
+      choose({ ...selection, reviewKey: event.target.value });
+    }
   };
-  const forceRefresh = () => { void refresh(undefined, true); };
+  const forceRefresh = () => {
+    setActionError("");
+    void refresh(undefined, true);
+  };
   const review = data?.reviews.find(item => item.key === data.selectedKey);
   const provider = repository?.remote.provider;
   const kind = provider === "gitlab" ? "MR" : "PR";
+  const marker = provider === "gitlab" ? "!" : "#";
   const branches = repository?.branches.filter(branch => branch.name === selection?.branch || branch.name.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
+  const canMerge = Boolean(review && ["open", "opened"].includes(review.status));
+  const mergeReview = async () => {
+    if (!review || !data) return;
+    const { key, id, base } = review;
+    const target = base || data.base;
+    setMergingKey(key);
+    setActionError("");
+    setNotice("");
+    try {
+      const result = await merge(key);
+      setNotice(result.merged ? kind + " " + marker + id + " слит" + (target ? " в " + target : "") + "." : result.message);
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : "Не удалось слить " + kind + " " + marker + id + ".");
+    } finally {
+      setMergingKey(null);
+    }
+  };
 
   return <>
     <header className="br-toolbar" {...headerProps}>
       <strong>Ветки и ревью</strong>
       {onPopOut && <button type="button" onClick={onPopOut} aria-label="Открыть в плавающем окне" title="Открыть в плавающем окне">↗</button>}
-      <button type="button" onClick={forceRefresh} disabled={loading} aria-label="Обновить" title="Обновить">↻</button>
+      <button type="button" onClick={forceRefresh} disabled={loading || mergingKey !== null} aria-label="Обновить" title="Обновить">↻</button>
       {close && <button type="button" onClick={close} aria-label="Закрыть" title="Закрыть">×</button>}
     </header>
     <div className="br-scroll" aria-busy={loading}>
       {repository && <div className="br-controls">
         {repository.remotes.length > 1 ?
-          <select aria-label="Репозиторий" value={selection?.remote ?? repository.remote.name} onChange={selectRemote}>
+          <select aria-label="Репозиторий" value={selection?.remote ?? repository.remote.name} onChange={selectRemote} disabled={mergingKey !== null}>
             {repository.remotes.map(remote => <option key={remote.name} value={remote.name}>{remote.name} · {remote.label}</option>)}
           </select> : <small>{repository.remote.label}</small>}
         <input aria-label="Поиск ветки" placeholder="Поиск ветки" value={query} onChange={updateQuery} />
-        {branches.length ? <select aria-label="Ветка" value={selection?.branch ?? ""} onChange={selectBranch}>
+        {branches.length ? <select aria-label="Ветка" value={selection?.branch ?? ""} onChange={selectBranch} disabled={mergingKey !== null}>
           {branches.map(branch => <option key={branch.name} value={branch.name}>{branch.name} {branch.local && !branch.published ? "(локальная)" : !branch.local ? "(удалённая)" : ""}</option>)}
         </select> : <p className="br-muted">Нет веток.</p>}
       </div>}
       {error && <div className="br-error" role="alert">{error} {data && <small>Данные на {timestamp(data.updatedAt)}.</small>}
         <button type="button" onClick={forceRefresh}>Повторить</button>
       </div>}
+      {notice && <div className="br-notice" role="status">{notice}</div>}
+      {actionError && <div className="br-error" role="alert">{actionError}</div>}
       {!data && loading && <p className="br-muted" role="status">Загрузка…</p>}
       {data && <>
         <section className="br-section">
-          {data.reviews.length > 1 && <select aria-label={kind} value={data.selectedKey ?? ""} onChange={selectReview}>
+          {data.reviews.length > 1 && <select aria-label={kind} value={data.selectedKey ?? ""} onChange={selectReview} disabled={mergingKey !== null}>
             {data.reviews.map(item => <option key={item.key} value={item.key}>{provider === "gitlab" ? "!" : "#"}{item.id} · {item.title} → {item.base}</option>)}
           </select>}
           {review ? <>
@@ -268,6 +312,13 @@ const ReviewsContent = ({ environmentId, onPopOut, close, headerProps }: Reviews
               <State value={review.status} />{review.checks.map(check => <State key={check} value={check} />)}
             </div>
             <h2>{review.title}</h2><small>Обновлено {timestamp(review.updatedAt)}</small>
+            <div className="br-merge">
+              <button type="button" className="br-merge-submit" onClick={mergeReview}
+                disabled={mergingKey !== null || !canMerge}
+                title={canMerge ? "Слить " + kind + " " + marker + review.id : review.status === "draft" ? "Черновик нельзя слить" : "Этот " + kind + " сейчас нельзя слить"}>
+                {mergingKey === review.key ? "Слияние…" : "Слить " + kind + " " + marker + review.id}
+              </button>
+            </div>
           </> : <p className="br-muted">Открытого {kind} нет.</p>}
           <p>Целевая ветка <code>{data.base || "—"}</code> · {data.behind === null ? "Отставание неизвестно" : data.behind ? "Отставание: " + data.behind + " комм." : "Ветка актуальна"}</p>
           {data.publishedSha && <small>CI для <code>{data.publishedSha.slice(0, 8)}</code></small>}

@@ -40,7 +40,16 @@
 .br-state[data-status="open"], .br-state[data-status="opened"], .br-state[data-status="success"], .br-state[data-status="APPROVED"] { color: var(--success-foreground, var(--success, inherit)); }
 .br-state[data-status="failed"], .br-state[data-status="failure"], .br-error { color: var(--destructive); }
 .br-error button { margin-left: 8px; }
+.br-notice { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--success-foreground, var(--success, inherit)); }
 .br-review-top { margin-top: 6px; }
+.br-merge { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.br-window button.br-merge-submit, .br-panel button.br-merge-submit {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 14%, var(--background));
+}
+.br-window button.br-merge-submit:hover:not(:disabled), .br-panel button.br-merge-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 22%, var(--background));
+}
 .br-run { border: 1px solid var(--border); border-radius: 8px; margin: 6px 0; overflow: hidden; }
 .br-run summary { padding: 8px 10px; cursor: pointer; flex-wrap: nowrap; list-style: none; }
 .br-run summary::-webkit-details-marker { display: none; }

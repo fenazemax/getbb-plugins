@@ -72,5 +72,9 @@ export default experimental_defineHostEntry({
         runs: details.runs, discussions: details.discussions, updatedAt: Date.now(),
       };
     },
+    merge: async ({ cwd, gitlabOnly, remote, branch, reviewKey }, { signal }) => {
+      const workspace = await gitWorkspace(cwd, signal, gitlabOnly, remote);
+      return workspace.provider.merge(branch, reviewKey);
+    },
   },
 });

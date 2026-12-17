@@ -18,6 +18,7 @@ const discussion = z.object({
 });
 const contextInput = z.object({ remote: name.optional() });
 const detailsInput = contextInput.extend({ branch: name, reviewKey: name.optional() });
+const mergeInput = contextInput.extend({ branch: name, reviewKey: name });
 const contextOutput = z.object({
   current: z.string().nullable(), remote: remote, remotes: z.array(remote), branches: z.array(branch),
 });
@@ -27,16 +28,19 @@ const detailsOutput = z.object({
   runs: z.array(job.extend({ jobs: z.array(job) })), discussions: z.array(discussion),
   updatedAt: z.number(),
 });
+const mergeOutput = z.object({ merged: z.boolean(), message: z.string() });
 const serverTarget = { environmentId: name };
 const hostTarget = { cwd: z.string().min(1), gitlabOnly: z.boolean() };
 
 export const rpcContract = defineRpcContract({
   context: { input: contextInput.extend(serverTarget).strict(), output: contextOutput },
   details: { input: detailsInput.extend(serverTarget).strict(), output: detailsOutput },
+  merge: { input: mergeInput.extend(serverTarget).strict(), output: mergeOutput },
 });
 export const hostContract = defineRpcContract({
   context: { input: contextInput.extend(hostTarget).strict(), output: contextOutput, experimental_retryable: true },
   details: { input: detailsInput.extend(hostTarget).strict(), output: detailsOutput, experimental_retryable: true },
+  merge: { input: mergeInput.extend(hostTarget).strict(), output: mergeOutput },
 });
 
 export type Branch = z.infer<typeof branch>;
@@ -45,3 +49,4 @@ export type Job = z.infer<typeof job>;
 export type Discussion = z.infer<typeof discussion>;
 export type Details = z.infer<typeof detailsOutput>;
 export type Repository = z.infer<typeof contextOutput>;
+export type MergeResult = z.infer<typeof mergeOutput>;

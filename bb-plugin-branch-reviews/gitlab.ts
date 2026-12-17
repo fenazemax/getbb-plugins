@@ -1,5 +1,5 @@
 import { ignoreMissingBranch, type Api } from "./api";
-import type { Discussion, Job, Review } from "./contract";
+import type { Discussion, Job, MergeResult, Review } from "./contract";
 import { date } from "./remote";
 
 type Project = { id: number; default_branch: string | null; forked_from_project?: { id: number } };
@@ -16,6 +16,11 @@ type Note = {
   resolvable?: boolean; resolved?: boolean; position?: { new_path?: string; old_path?: string; new_line?: number; old_line?: number };
 };
 const key = (merge: Merge) => merge.target_project_id + ":" + merge.iid;
+const parseMergeKey = (value: string) => {
+  const match = /^(\d+):([1-9]\d*)$/.exec(value);
+  if (!match) throw new Error("Не удалось определить merge request для слияния.");
+  return { project: match[1], iid: match[2] };
+};
 const mergeInfo = (merge: Merge): Review => ({
   key: key(merge), id: merge.iid, title: merge.title, url: merge.web_url,
   status: merge.draft || merge.work_in_progress ? "draft" : merge.state,
@@ -101,5 +106,13 @@ export const gitlab = (api: Api, path: string) => {
       discussions: discussions.sort((a, b) => date(a.messages[0]?.date) - date(b.messages[0]?.date)), runs,
     };
   };
-  return { ref, refs, details };
+  const merge = async (_branch: string, reviewKey: string): Promise<MergeResult> => {
+    const { project: target, iid } = parseMergeKey(reviewKey);
+    const result = await api.send<{ state?: string }>(
+      "PUT", "projects/" + target + "/merge_requests/" + iid + "/merge",
+    );
+    if (result?.state && result.state !== "merged") throw new Error("GitLab не завершил слияние merge request !" + iid + ".");
+    return { merged: true, message: "Merge request !" + iid + " merged" };
+  };
+  return { ref, refs, details, merge };
 };

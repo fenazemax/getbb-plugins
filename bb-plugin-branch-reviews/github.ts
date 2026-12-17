@@ -1,5 +1,5 @@
 import { ignoreMissingBranch, type Api } from "./api";
-import type { Discussion, Review } from "./contract";
+import type { Discussion, MergeResult, Review } from "./contract";
 import { date, elapsed } from "./remote";
 
 type Pull = {
@@ -36,6 +36,11 @@ const repliesQuery = `query($id:ID!,$cursor:String) {
 }`;
 
 const pullKey = (pull: Pull) => pull.base.repo.full_name + "#" + pull.number;
+const parsePullKey = (value: string) => {
+  const match = /^([\w.-]+\/[\w.-]+)#([1-9]\d*)$/.exec(value);
+  if (!match) throw new Error("Не удалось определить pull request для слияния.");
+  return { repository: match[1], number: Number(match[2]) };
+};
 const pullInfo = (pull: Pull, decision?: string | null): Review => ({
   key: pullKey(pull), id: pull.number, title: pull.title, url: pull.html_url, status: pull.draft ? "draft" : pull.state,
   checks: [pull.mergeable_state, decision].filter((value): value is string => Boolean(value && value !== "unknown")),
@@ -137,5 +142,13 @@ export const github = (api: Api, path: string) => {
       reviews: pulls.map(item => pullInfo(pull && pullKey(item) === pullKey(pull) ? pull : item, pull && pullKey(item) === pullKey(pull) ? discussionData.decision : null)),
       discussions: discussions.sort((a, b) => date(a.messages[0]?.date) - date(b.messages[0]?.date)) };
   };
-  return { ref, refs, details };
+  const merge = async (_branch: string, reviewKey: string): Promise<MergeResult> => {
+    const { repository, number } = parsePullKey(reviewKey);
+    const result = await api.send<{ merged?: boolean; message?: string }>(
+      "PUT", "repos/" + repository + "/pulls/" + number + "/merge",
+    );
+    if (result?.merged !== true) throw new Error(result?.message || "GitHub не смог слить pull request #" + number + ".");
+    return { merged: true, message: result.message || "Pull request #" + number + " merged" };
+  };
+  return { ref, refs, details, merge };
 };

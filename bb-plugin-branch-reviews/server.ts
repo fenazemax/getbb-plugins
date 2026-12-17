@@ -29,5 +29,9 @@ export default (bb: BbPluginApi) => {
       const target = await locate(environmentId);
       return host.call("details", { ...input, ...target.input }, { hostId: target.hostId, signal: experimental_signal });
     },
+    merge: async ({ environmentId, ...input }, { experimental_signal }) => {
+      const target = await locate(environmentId);
+      return host.call("merge", { ...input, ...target.input }, { hostId: target.hostId, signal: experimental_signal });
+    },
   });
 };

@@ -4,13 +4,14 @@ import { github } from "./github";
 import { gitlab } from "./gitlab";
 import { is100up, parseRemote, safeLink } from "./remote";
 
-const apiFixture = (data: Record<string, unknown>, graph?: unknown) => ({
+const apiFixture = (data: Record<string, unknown>, graph?: unknown, sent?: unknown) => ({
   get: vi.fn(async (path: string) => {
     if (!(path in data)) throw new Error("Missing fixture: " + path);
     return data[path];
   }),
   pages: vi.fn(async (path: string) => data[path] ?? []),
   graphql: vi.fn(async () => graph),
+  send: vi.fn(async () => sent),
 });
 const date = "2026-01-03T10:00:00Z";
 const note = { id: 8, system: false, body: "Комментарий", author: { name: "Reviewer" }, created_at: date };
@@ -54,6 +55,14 @@ describe("GitLab", () => {
       discussions: [{ location: "file.ts:25", resolved: true, messages: [{ url: reviewUrl + "#note_8" }] }] });
     expect(fixtures.get).toHaveBeenCalledWith("projects/7/repository/compare", { from: "new", to: "base", from_project_id: 7, straight: "false" });
   });
+
+  it("merges the selected merge request in its target project", async () => {
+    const fixtures = apiFixture({}, undefined, { state: "merged", web_url: reviewUrl });
+    const provider = gitlab(fixtures as unknown as Api, "work/demo");
+    await expect(provider.merge("feature", "7:41")).resolves.toMatchObject({ merged: true });
+    expect(fixtures.send).toHaveBeenCalledWith("PUT", "projects/7/merge_requests/41/merge");
+    await expect(provider.merge("feature", "bad")).rejects.toThrow("Не удалось определить merge request");
+  });
 });
 
 describe("GitHub", () => {
@@ -87,5 +96,14 @@ describe("GitHub", () => {
     expect(result.discussions).toHaveLength(2);
     expect(result.discussions[0]).toMatchObject({ location: "app.tsx:8", resolved: true });
     expect(fixtures.pages).toHaveBeenCalledWith(upstream + "/actions/runs", { head_sha: "new", branch: "feature" }, "workflow_runs");
+  });
+
+  it("merges the selected pull request in its target repository", async () => {
+    const fixtures = apiFixture({}, undefined, { merged: true, message: "Pull Request successfully merged" });
+    const provider = github(fixtures as unknown as Api, "demo/tool");
+    await expect(provider.merge("feature", "team/tool#5")).resolves.toMatchObject({ merged: true, message: "Pull Request successfully merged" });
+    expect(fixtures.send).toHaveBeenCalledWith("PUT", "repos/team/tool/pulls/5/merge");
+    const refused = apiFixture({}, undefined, { merged: false, message: "Pull Request is not mergeable" });
+    await expect(github(refused as unknown as Api, "demo/tool").merge("feature", "team/tool#5")).rejects.toThrow("Pull Request is not mergeable");
   });
 });

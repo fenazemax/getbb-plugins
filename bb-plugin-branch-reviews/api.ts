@@ -14,6 +14,21 @@ export const ignoreMissingBranch = (error: unknown) => {
   throw error;
 };
 
+const responseDetail = (stderr: string, stdout: string) => {
+  for (const text of [stderr, stdout]) {
+    const match = /\{[\s\S]*\}/.exec(text);
+    if (!match) continue;
+    try {
+      const body = JSON.parse(match[0]) as { message?: unknown; error?: unknown };
+      const message = Array.isArray(body.message) ? body.message.join("; ") : body.message ?? body.error;
+      if (typeof message === "string" && message.trim()) return message.trim().slice(0, 300);
+    } catch {}
+  }
+  const line = [stderr, stdout].flatMap(text => text.split(/\r?\n/)).map(value => value.trim())
+    .find(value => value && !value.startsWith("{") && /^(?:gh|glab|error|message):/i.test(value));
+  return line?.replace(/^(?:gh|glab):\s*/i, "").replace(/\s*\(HTTP \d+\)\s*$/i, "").slice(0, 300) ?? "";
+};
+
 const executable = async (tool: string) => {
   const path = Object.entries(process.env).find(([key]) => key.toLowerCase() === "path")?.[1] ?? "";
   const windows = process.platform === "win32";
@@ -35,11 +50,21 @@ export const command = async (cwd: string, signal: AbortSignal, tool: string, ar
     });
     return stdout.trim();
   } catch (error) {
-    const failure = error as { stderr?: string };
-    const status = /(?:^|\D)(401|403|404|429)(?:\D|$)/.exec(failure.stderr ?? "")?.[1];
-    throw new CommandError(status
-      ? tool + " вернул HTTP " + status + ". Проверь подключение и доступ к репозиторию."
-      : "Команда " + tool + " не завершилась. Проверь подключение и повтори.", status);
+    const failure = error as { stderr?: string; stdout?: string };
+    const stderr = failure.stderr ?? "";
+    const stdout = failure.stdout ?? "";
+    const output = stderr + "\n" + stdout;
+    const status = (/\bHTTP(?:\/\d(?:\.\d)?)?[\s:]+(400|401|403|404|405|406|409|422|429)\b/i.exec(output)?.[1] ??
+      /\bstatus(?:\s*code)?["']?\s*[:=]\s*["']?(400|401|403|404|405|406|409|422|429)\b/i.exec(output)?.[1]);
+    if (!status) {
+      throw new CommandError("Команда " + tool + " не завершилась. Проверь подключение и повтори.", undefined);
+    }
+    const detail = responseDetail(stderr, stdout);
+    const suffix = detail ? " " + detail : "";
+    if (["401", "403", "404", "429"].includes(status)) {
+      throw new CommandError(tool + " вернул HTTP " + status + ". Проверь подключение и доступ к репозиторию." + suffix, status);
+    }
+    throw new CommandError(tool + " вернул HTTP " + status + (detail ? ": " + detail : ". Проверь состояние и повтори."), status);
   }
 };
 
@@ -47,6 +72,7 @@ export type Api = {
   get<T>(path: string, params?: Record<string, string | number>): Promise<T>;
   pages<T>(path: string, params?: Record<string, string | number>, key?: string): Promise<T[]>;
   graphql<T>(query: string, fields: Record<string, string | number | null>): Promise<T>;
+  send<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, fields?: Record<string, string | number | boolean>): Promise<T>;
 };
 
 export const apiFor = (remote: Remote, cwd: string, signal: AbortSignal): Api => {
@@ -74,6 +100,11 @@ export const apiFor = (remote: Remote, cwd: string, signal: AbortSignal): Api =>
       const result = await call<{ data?: T; errors?: unknown[] }>(["graphql", "-f", "query=" + query, ...args]);
       if (!result.data || result.errors?.length) throw new Error("GitHub не вернул данные обсуждений.");
       return result.data;
+    },
+    send: async <T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, fields: Record<string, string | number | boolean> = {}) => {
+      const args = ["api", "--hostname", remote.host, "--method", method, path];
+      for (const [key, value] of Object.entries(fields)) args.push("-F", key + "=" + String(value));
+      return JSON.parse(await command(cwd, signal, tool, args)) as T;
     },
   };
 };
