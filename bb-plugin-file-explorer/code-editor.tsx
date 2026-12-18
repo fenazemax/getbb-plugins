@@ -18,6 +18,7 @@ import {
   foldKeymap,
   HighlightStyle,
   indentOnInput,
+  StreamLanguage,
   syntaxHighlighting,
 } from "@codemirror/language";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -31,6 +32,9 @@ import { markdown } from "@codemirror/lang-markdown";
 import { python } from "@codemirror/lang-python";
 import { sql } from "@codemirror/lang-sql";
 import { yaml } from "@codemirror/lang-yaml";
+import { go } from "@codemirror/lang-go";
+import { rust } from "@codemirror/lang-rust";
+import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { tags as t } from "@lezer/highlight";
 
 export function detectLanguage(filePath: string): { label: string; extension: Extension | null } {
@@ -52,6 +56,9 @@ export function detectLanguage(filePath: string): { label: string; extension: Ex
   if (lower.endsWith(".py")) return { label: "Python", extension: python() };
   if (lower.endsWith(".sql")) return { label: "SQL", extension: sql() };
   if (lower.endsWith(".yaml") || lower.endsWith(".yml")) return { label: "YAML", extension: yaml() };
+  if (lower.endsWith(".go")) return { label: "Go", extension: go() };
+  if (lower.endsWith(".rs")) return { label: "Rust", extension: rust() };
+  if (lower.endsWith(".toml")) return { label: "TOML", extension: StreamLanguage.define(toml) };
   return { label: "Plain Text", extension: null };
 }
 
